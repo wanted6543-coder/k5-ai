@@ -1,0 +1,17 @@
+name: Keep K5 AI awake
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping health endpoint
+        run: curl -fsS --max-time 90 -o /dev/null -w "%{http_code}\n" https://k5-ai.onrender.com/api/health
