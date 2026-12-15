@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { initDb, dbReady } from './db.js';
 import { backupConfigured, checkBackup, openBackupStream } from './gigachat.js';
 import { openrouterConfigured, openOpenRouterStream } from './openrouter.js';
-import { classify, isUrgent, promptHints, checklistFor, sanitizeReply, isSmallTalk, SMALLTALK_HINT, isCasualOffTruck, CASUAL_HINT } from './safety.js';
+import { classify, isUrgent, promptHints, checklistFor, sanitizeReply, isSmallTalk, SMALLTALK_HINT, isCasualOffTruck, CASUAL_HINT, liveDataReply } from './safety.js';
 import {
   COOKIE_NAME,
   cookieOpts,
@@ -875,6 +875,10 @@ app.post('/api/chat', async (req, res) => {
   if (smallTalk) prompt += SMALLTALK_HINT;
   else if (!image && !noSearch && isCasualOffTruck(userText, safety)) { prompt += CASUAL_HINT; safety.casual = true; }
   if (smallTalk) safety.casual = true;
+  if (safety.casual && !image) {
+    const live = liveDataReply(userText);
+    if (live) return sendPrepared(req, res, String(req.headers.accept || '').includes('text/event-stream'), userText, live, incomingChatId);
+  }
   parts.push({ text: prompt });
   contents.push({ role: 'user', parts });
 
