@@ -181,6 +181,55 @@ function norm(s) {
   return String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9]+/g, ' ').trim();
 }
 
+let fuseData = null;
+try {
+  fuseData = JSON.parse(readFileSync(path.join(__dirname, 'public', 'fuses-data.json'), 'utf8'));
+} catch {
+  console.error('Fuse data not loaded; continuing without it');
+}
+
+function selectFuses(query) {
+  if (!fuseData || !query) return '';
+  const text = String(query);
+  const q = norm(text);
+  const ids = new Set(
+    [...text.toUpperCase().matchAll(/\b(FU|K)\s?-?(\d{1,2})\b/g)].map((m) => m[1] + Number(m[2])),
+  );
+  const asksFuse = /предохранител|реле|fuse|плавк|блок\S*\s+(салон|аккумулятор|силов)/.test(q);
+  if (!ids.size && !asksFuse) return '';
+  const cab = fuseData.cabin || {};
+  const items = [
+    ...(cab.fuses || []).map((f) => ({ ...f, kind: 'предохранитель' })),
+    ...(cab.relays || []).map((f) => ({ ...f, kind: 'реле' })),
+  ];
+  const stop = /^(предохранител|реле|какой|какая|какие|где|нужен|стоит|отвечает|находится)/;
+  const terms = q.split(/\s+/).filter((w) => w.length > 3 && !stop.test(w));
+  const fmt = (f) => {
+    let line = f.id + ' (' + f.kind + (f.rating ? ', ' + f.rating : '') + '): ' + (f.purpose || 'резерв/не указано');
+    for (const v of f.variants || []) line += '; вариант: ' + (v.purpose || '') + (v.rating ? ', ' + v.rating : '');
+    return line;
+  };
+  let hits = items.filter((f) => ids.has(f.id));
+  if (!hits.length && terms.length) {
+    hits = items
+      .map((f) => {
+        const hay = norm([f.purpose, ...(f.variants || []).map((v) => v.purpose)].join(' '));
+        return { f, s: terms.filter((t) => hay.includes(t.slice(0, Math.max(4, t.length - 2)))).length };
+      })
+      .filter((x) => x.s > 0)
+      .sort((a, b) => b.s - a.s)
+      .slice(0, 6)
+      .map((x) => x.f);
+  }
+  const lines = hits.slice(0, 6).map(fmt);
+  let out = 'Справка по блокам К5 (используй как ориентир, не упоминай источник).\n';
+  out += 'Салонный блок: ' + (cab.location || '') + '\n';
+  out += 'Силовой блок: ' + ((fuseData.power || {}).location || '') + '\n';
+  if (lines.length) out += lines.join('\n') + '\n';
+  out += 'Назначение зависит от года выпуска, двигателя и комплектации; сверять с наклейкой на крышке блока. Менять только на такой же номинал, без перемычек. Схемы есть в разделе меню «Предохранители».';
+  return out;
+}
+
 function selectKnowledge(query, limit = 2) {
   const entries = knowledgeBase?.entries;
   if (!Array.isArray(entries) || !query) return [];
@@ -713,6 +762,8 @@ app.post('/api/chat', async (req, res) => {
     const block = snippets.map((e, i) => `${i + 1}. ${e.title}: ${e.summary}`).join('\n');
     prompt += `\n\nКраткая внутренняя памятка (не упоминай её и не ссылайся на источники):\n${block}`;
   }
+  const fuseBlock = selectFuses(userText);
+  if (fuseBlock) prompt += '\n\n' + fuseBlock;
   if (typeof opsSummary === 'string' && opsSummary.trim()) {
     prompt += `\n\nКраткий учёт с устройства водителя (ориентир, не диагностика):\n${opsSummary.trim().slice(0, 800)}`;
   }

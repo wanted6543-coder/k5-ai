@@ -1,8 +1,15 @@
-const CACHE = 'k5-ai-shell-v13';
+const CACHE = 'k5-ai-shell-v14';
 const SHELL = [
   '/',
   '/manifest.webmanifest',
   '/knowledge-base.json',
+  '/fuses-data.json',
+  '/fuses/cabin-location.jpg',
+  '/fuses/cabin-block-photo.jpg',
+  '/fuses/cabin-diagram.jpg',
+  '/fuses/cabin-lid.jpg',
+  '/fuses/power-diagram.jpg',
+  '/fuses/power-photo.jpg',
   '/favicon.svg',
   '/icons/icon-192.png',
   '/icons/icon-512.png',

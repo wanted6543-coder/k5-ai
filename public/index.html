@@ -284,6 +284,40 @@ label.tiny{display:block;margin:14px 0 6px;font-size:12px;color:var(--muted);fon
 .migrate-banner p{margin:0 0 10px;font-size:14px}
 .migrate-banner .form-actions{margin-top:0}
 .chat-list .empty-chats{color:var(--muted);font-size:13px;padding:10px 12px}
+
+/* Предохранители */
+.fz-fig{margin:12px 0 0;padding:0}
+.fz-fig button.fz-img{display:block;width:100%;padding:0;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#fff;position:relative}
+.fz-fig img{width:100%;height:auto;display:block}
+.fz-fig figcaption{font-size:12px;color:var(--faint);margin-top:6px}
+.fz-zoom{position:absolute;right:8px;bottom:8px;background:rgba(12,13,16,.72);color:#fff;border-radius:12px;padding:4px 10px;font-size:12px;font-weight:600}
+.fz-pair{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:560px){.fz-pair{grid-template-columns:1fr 1fr}}
+.fz-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.fz-tabs button{border:1px solid var(--line);background:var(--elev);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600;min-height:40px;color:var(--muted)}
+.fz-tabs button.on{background:rgba(0,163,226,.16);border-color:rgba(0,163,226,.55);color:var(--text)}
+.fz-filters{display:flex;gap:8px}
+.fz-filters .field{flex:1;min-width:0}
+.fz-filters select.field{flex:0 0 118px}
+.fz-count{font-size:12px;color:var(--faint);margin:10px 2px 6px}
+.fz-row{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
+.fz-row:last-child{border-bottom:0}
+.fz-id{flex:0 0 auto;min-width:56px;text-align:center;font-weight:700;font-size:14px;border-radius:10px;padding:6px 8px;background:rgba(0,163,226,.14);color:var(--text)}
+.fz-id.relay{background:rgba(245,197,106,.18)}
+.fz-id.pw{background:rgba(51,59,106,.28)}
+.fz-body{flex:1;min-width:0}
+.fz-body b{font-weight:600;font-size:15px;color:var(--text);overflow-wrap:anywhere}
+.fz-rate{display:inline-block;margin-left:6px;font-size:12px;font-weight:700;color:var(--cyan);white-space:nowrap}
+.fz-var{font-size:13px;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}
+.fz-empty{padding:18px 4px;color:var(--muted);font-size:14px}
+.fz-lb{position:fixed;inset:0;z-index:200;background:#000;display:none;flex-direction:column}
+.fz-lb.open{display:flex}
+.fz-lb-bar{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;color:#fff}
+.fz-lb-bar span{font-size:13px;opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fz-lb-bar div{display:flex;gap:8px;flex:0 0 auto}
+.fz-lb-bar button{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:12px;min-width:44px;min-height:44px;font-size:20px;font-weight:600}
+.fz-lb-view{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;padding-bottom:env(safe-area-inset-bottom)}
+.fz-lb-view img{max-width:none;height:auto;margin:0 auto;background:#fff}
 </style>
 <!-- Yandex.Metrika counter -->
 <script type="text/javascript">(function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};m[i].l=1*new Date();for(var j=0;j<document.scripts.length;j++){if(document.scripts[j].src===r){return;}}k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})(window,document,"script","https://mc.yandex.ru/metrika/tag.js","ym");ym(114230108,"init",{clickmap:true,trackLinks:true,accurateTrackBounce:true,webvisor:true});</script>
@@ -325,6 +359,7 @@ label.tiny{display:block;margin:14px 0 6px;font-size:12px;color:var(--muted);fon
     <button data-view="truck" onclick="go('truck')"><span class="ico">🚛</span>Мой КАМАЗ</button>
     <button data-view="photo" onclick="go('photo')"><span class="ico">📷</span>Фото панели</button>
     <button data-view="manual" onclick="go('manual')"><span class="ico">📚</span>Справочник</button>
+    <button data-view="fuses" onclick="go('fuses')"><span class="ico">🔌</span>Предохранители</button>
     <button data-view="ops" onclick="go('ops')"><span class="ico">⛽</span>Учёт ТО и топлива</button>
   </nav>
   <div class="drawer-foot">
@@ -392,6 +427,7 @@ label.tiny{display:block;margin:14px 0 6px;font-size:12px;color:var(--muted);fon
     <button class="card tile" onclick="go('truck')"><span class="ico">🚛</span><b>Мой КАМАЗ</b><small>Профиль конкретной машины</small></button>
     <button class="card tile" onclick="go('photo')"><span class="ico">📷</span><b>Фото панели</b><small>Подготовить снимок для разбора</small></button>
     <button class="card tile" onclick="go('manual')"><span class="ico">📚</span><b>Справочник</b><small>Локальные памятки</small></button>
+    <button class="card tile" onclick="go('fuses')"><span class="ico">🔌</span><b>Предохранители</b><small>Схемы блоков, реле и назначение</small></button>
     <button class="card tile" onclick="go('ops')"><span class="ico">⛽</span><b>ТО и топливо</b><small>Заправки, расход и напоминания о сервисе</small></button>
   </div>
 </section>
@@ -461,6 +497,62 @@ label.tiny{display:block;margin:14px 0 6px;font-size:12px;color:var(--muted);fon
   </div>
   <p class="footnote">Материалы предварительные и не заменяют руководство по эксплуатации.</p>
 </section>
+
+<section id="fuses" class="view">
+  <div class="eyebrow">Электрика</div>
+  <h1>Предохранители</h1>
+  <p>Где находятся блоки, схемы, назначение предохранителей и реле КАМАЗ К5.</p>
+  <div class="notice warn">Назначение предохранителей и реле зависит от года выпуска, двигателя и комплектации. Сверяйтесь с наклейкой на крышке блока вашей машины. Меняйте предохранитель только на такой же номинал и не ставьте перемычки. Если предохранитель перегорает снова, найдите причину в сервисе.</div>
+
+  <h2>Салонный блок: где находится</h2>
+  <div class="card">
+    <p id="fzCabinLoc" style="margin-top:0">В салоне основной блок предохранителей и реле находится в нижней части панели приборов со стороны пассажира, в ногах. Чтобы открыть, снимите защитную крышку, потянув её верхнюю часть на себя.</p>
+    <div class="fz-pair">
+      <figure class="fz-fig"><button class="fz-img" type="button" onclick="fzOpen('/fuses/cabin-location.jpg','Салон: место блока предохранителей')" aria-label="Открыть крупно: Салон: место блока предохранителей"><img src="/fuses/cabin-location.jpg" alt="Салон: место блока предохранителей" loading="lazy" decoding="async"><span class="fz-zoom">🔍 Увеличить</span></button><figcaption>Панель приборов со стороны пассажира</figcaption></figure>
+      <figure class="fz-fig"><button class="fz-img" type="button" onclick="fzOpen('/fuses/cabin-block-photo.jpg','Салонный блок со снятой крышкой')" aria-label="Открыть крупно: Салонный блок со снятой крышкой"><img src="/fuses/cabin-block-photo.jpg" alt="Салонный блок со снятой крышкой" loading="lazy" decoding="async"><span class="fz-zoom">🔍 Увеличить</span></button><figcaption>Блок со снятой крышкой</figcaption></figure>
+    </div>
+  </div>
+
+  <h2>Схема салонного блока</h2>
+  <div class="card">
+    <figure class="fz-fig"><button class="fz-img" type="button" onclick="fzOpen('/fuses/cabin-diagram.jpg','Схема салонного блока предохранителей и реле')" aria-label="Открыть крупно: Схема салонного блока предохранителей и реле"><img src="/fuses/cabin-diagram.jpg" alt="Схема салонного блока предохранителей и реле" loading="lazy" decoding="async"><span class="fz-zoom">🔍 Увеличить</span></button><figcaption>Расположение предохранителей FU, реле K и разъёмов X. Нажмите, чтобы открыть крупно.</figcaption></figure>
+    <h3 style="margin-top:18px">Крышка блока</h3>
+    <p style="margin-top:0">Наклейка на крышке: номер, назначение и номинал каждой позиции.</p>
+    <figure class="fz-fig"><button class="fz-img" type="button" onclick="fzOpen('/fuses/cabin-lid.jpg','Наклейка на крышке салонного блока')" aria-label="Открыть крупно: Наклейка на крышке салонного блока"><img src="/fuses/cabin-lid.jpg" alt="Наклейка на крышке салонного блока" loading="lazy" decoding="async"><span class="fz-zoom">🔍 Увеличить</span></button><figcaption>Откройте крупно и прокрутите по горизонтали.</figcaption></figure>
+  </div>
+
+  <h2>Предохранители и реле салона</h2>
+  <div class="card">
+    <input id="fzSearch" class="field search" type="search" placeholder="Поиск: FU12, K5, ABS, 15A, подогрев…" autocomplete="off" oninput="fzRender()">
+    <div class="fz-tabs" id="fzTabs">
+      <button type="button" class="on" data-t="all" onclick="fzTab('all')">Все</button>
+      <button type="button" data-t="fuse" onclick="fzTab('fuse')">Предохранители</button>
+      <button type="button" data-t="relay" onclick="fzTab('relay')">Реле</button>
+    </div>
+    <div class="fz-filters"><select id="fzRate" class="field" onchange="fzRender()" aria-label="Номинал"><option value="">Любой номинал</option></select></div>
+    <div class="fz-count" id="fzCount"></div>
+    <div id="fzList"><p class="footnote">Загружаю список…</p></div>
+  </div>
+
+  <h2>Силовой блок у аккумуляторов</h2>
+  <div class="card">
+    <p id="fzPowerLoc" style="margin-top:0">Рядом с аккумуляторной батареей, слева за кабиной, стоит главный блок силовых предохранителей в виде плавких вставок.</p>
+    <div class="fz-pair">
+      <figure class="fz-fig"><button class="fz-img" type="button" onclick="fzOpen('/fuses/power-diagram.jpg','Схема силового блока предохранителей')" aria-label="Открыть крупно: Схема силового блока предохранителей"><img src="/fuses/power-diagram.jpg" alt="Схема силового блока предохранителей" loading="lazy" decoding="async"><span class="fz-zoom">🔍 Увеличить</span></button><figcaption>Схема с номерами позиций</figcaption></figure>
+      <figure class="fz-fig"><button class="fz-img" type="button" onclick="fzOpen('/fuses/power-photo.jpg','Силовой блок у аккумуляторов')" aria-label="Открыть крупно: Силовой блок у аккумуляторов"><img src="/fuses/power-photo.jpg" alt="Силовой блок у аккумуляторов" loading="lazy" decoding="async"><span class="fz-zoom">🔍 Увеличить</span></button><figcaption>Так выглядит блок на машине</figcaption></figure>
+    </div>
+    <div id="fzPowerList" style="margin-top:8px"></div>
+  </div>
+  <p class="footnote" style="margin-top:14px">Материалы справочные и не заменяют руководство по эксплуатации. Перед работами с силовым блоком отключите массу и выключите зажигание.</p>
+</section>
+
+<div class="fz-lb" id="fzLb" role="dialog" aria-modal="true" aria-label="Просмотр схемы">
+  <div class="fz-lb-bar"><span id="fzLbTitle"></span><div>
+    <button type="button" onclick="fzZoom(-1)" aria-label="Уменьшить">−</button>
+    <button type="button" onclick="fzZoom(1)" aria-label="Увеличить">+</button>
+    <button type="button" onclick="fzClose()" aria-label="Закрыть">✕</button></div></div>
+  <div class="fz-lb-view" id="fzLbView"><img id="fzLbImg" alt=""></div>
+</div>
 
 <section id="ops" class="view">
   <div class="eyebrow">Эксплуатация</div>
@@ -540,7 +632,7 @@ label.tiny{display:block;margin:14px 0 6px;font-size:12px;color:var(--muted);fon
   </div>
 </div>
 <script>
-const views=['home','chat','faults','winter','truck','photo','manual','ops'];
+const views=['home','chat','faults','winter','truck','photo','manual','fuses','ops'];
 function toggleMenu(open){
   document.getElementById('drawer').classList.toggle('open', open);
   document.getElementById('scrim').classList.toggle('show', open);
@@ -566,6 +658,7 @@ function go(id){
   document.querySelectorAll('.drawer nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===id));
   document.body.classList.toggle('chat-open', id==='chat');
   toggleMenu(false);
+  if(id==='fuses') fzEnsure();
   if(id!=='chat') window.scrollTo({top:0,behavior:'smooth'});
   else setTimeout(()=>{const box=document.getElementById('chatbox');if(!box.classList.contains('hidden')) box.scrollTop=box.scrollHeight;},50);
 }
@@ -1400,6 +1493,82 @@ qEl.addEventListener('input',()=>{qEl.style.height='auto';qEl.style.height=Math.
 function saveProfile(){const p={year:year.value,engine:engine.value,gear:gear.value,config:config.value,load:load.value};localStorage.setItem('k5ai-profile',JSON.stringify(p));document.getElementById('saved').textContent='Сохранено';}
 function loadProfile(){try{const p=JSON.parse(localStorage.getItem('k5ai-profile')||'{}');['year','engine','gear','config','load'].forEach(k=>{if(p[k])document.getElementById(k).value=p[k]})}catch(e){}}
 function filterManual(){const q=(document.getElementById('search')?.value||'').toLowerCase();document.querySelectorAll('#kbEntries .entry').forEach(e=>e.style.display=(e.innerText+' '+e.dataset.words).toLowerCase().includes(q)?'block':'none');}
+
+/* Предохранители */
+let fzData=null,fzType='all',fzLoading=null;
+function fzEnsure(){
+  if(fzData||fzLoading)return fzLoading;
+  fzLoading=fetch('/fuses-data.json').then(r=>{if(!r.ok)throw new Error();return r.json()}).then(d=>{fzData=d;fzInit();}).catch(()=>{fzLoading=null;const l=document.getElementById('fzList');if(l)l.innerHTML='<p class="fz-empty">Не удалось загрузить список. Проверьте сеть и откройте раздел ещё раз.</p>';});
+  return fzLoading;
+}
+function fzItems(){
+  if(!fzData)return[];
+  const out=[];
+  (fzData.cabin.fuses||[]).forEach(f=>out.push({kind:'fuse',id:f.id,rating:f.rating||'',purpose:f.purpose||'',variants:f.variants||[]}));
+  (fzData.cabin.relays||[]).forEach(f=>out.push({kind:'relay',id:f.id,rating:'',purpose:f.purpose||'',variants:f.variants||[]}));
+  return out;
+}
+function fzInit(){
+  const sel=document.getElementById('fzRate');
+  const rates=[...new Set(fzItems().map(i=>i.rating).filter(Boolean))].sort((a,b)=>parseInt(a)-parseInt(b));
+  sel.innerHTML='<option value="">Любой номинал</option>'+rates.map(r=>'<option value="'+escapeHtml(r)+'">'+escapeHtml(r)+'</option>').join('');
+  if(fzData.cabin.location)document.getElementById('fzCabinLoc').textContent=fzData.cabin.location;
+  if(fzData.power.location)document.getElementById('fzPowerLoc').textContent=fzData.power.location;
+  document.getElementById('fzPowerList').innerHTML=(fzData.power.items||[]).map(i=>
+    '<div class="fz-row"><span class="fz-id pw">'+i.n+'</span><div class="fz-body"><b>'+escapeHtml(i.purpose)+'</b>'+(i.rating?'<span class="fz-rate">'+escapeHtml(i.rating)+'</span>':'')+'</div></div>').join('');
+  fzRender();
+}
+function fzTab(t){
+  fzType=t;
+  document.querySelectorAll('#fzTabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  fzRender();
+}
+function fzNorm(s){return String(s||'').toLowerCase().replace(/ё/g,'е');}
+function fzRender(){
+  const list=document.getElementById('fzList');if(!list||!fzData)return;
+  const q=fzNorm(document.getElementById('fzSearch').value).trim();
+  const rate=document.getElementById('fzRate').value;
+  const idq=/^(fu|k)\d+$/.test(q.replace(/\s+/g,''))?q.replace(/\s+/g,''):'';
+  const rows=fzItems().filter(i=>{
+    if(fzType!=='all'&&i.kind!==fzType)return false;
+    if(rate&&!(i.rating===rate||i.variants.some(v=>v.rating===rate)))return false;
+    if(!q)return true;
+    if(idq)return fzNorm(i.id)===idq;
+    const hay=fzNorm([i.id,i.rating,i.purpose,i.variants.map(v=>(v.rating||'')+' '+(v.purpose||'')).join(' '),i.kind==='relay'?'реле':'предохранитель'].join(' '));
+    return q.split(/\s+/).every(w=>hay.includes(w));
+  });
+  document.getElementById('fzCount').textContent='Найдено: '+rows.length;
+  if(!rows.length){list.innerHTML='<p class="fz-empty">Ничего не найдено. Попробуйте номер (например FU12) или слово из названия.</p>';return;}
+  list.innerHTML=rows.map(i=>{
+    const purpose=i.purpose&&i.purpose!=='—'?escapeHtml(i.purpose):'Резерв или назначение не указано';
+    const vars=i.variants.map(v=>'<div class="fz-var">Другой вариант: '+escapeHtml(v.purpose||'')+(v.rating?' — <b style="font-weight:700">'+escapeHtml(v.rating)+'</b>':'')+'</div>').join('');
+    return '<div class="fz-row"><span class="fz-id'+(i.kind==='relay'?' relay':'')+'">'+escapeHtml(i.id)+'</span><div class="fz-body"><b>'+purpose+'</b>'+(i.rating?'<span class="fz-rate">'+escapeHtml(i.rating)+'</span>':'')+vars+'</div></div>';
+  }).join('');
+}
+let fzScale=1;
+function fzOpen(src,title){
+  const lb=document.getElementById('fzLb'),img=document.getElementById('fzLbImg');
+  document.getElementById('fzLbTitle').textContent=title||'';
+  img.alt=title||'';img.onload=()=>{fzScale=img.naturalWidth/img.naturalHeight>2.5?2.5:1;fzFit();};img.src=src;fzScale=1;fzFit();
+  lb.classList.add('open');document.body.style.overflow='hidden';
+  document.getElementById('fzLbView').scrollTo(0,0);
+}
+function fzFit(){
+  const v=document.getElementById('fzLbView'),img=document.getElementById('fzLbImg');
+  img.style.width=Math.round(v.clientWidth*fzScale)+'px';
+}
+function fzZoom(d){fzScale=Math.min(5,Math.max(1,d>0?fzScale*1.5:fzScale/1.5));if(fzScale<1.05)fzScale=1;fzFit();}
+function fzClose(){document.getElementById('fzLb').classList.remove('open');document.body.style.overflow='';document.getElementById('fzLbImg').removeAttribute('src');}
+(function(){
+  const v=document.getElementById('fzLbView');let d0=0,s0=1,last=0;
+  const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+  v.addEventListener('touchstart',e=>{if(e.touches.length===2){d0=dist(e.touches);s0=fzScale;}},{passive:true});
+  v.addEventListener('touchmove',e=>{if(e.touches.length===2&&d0){e.preventDefault();fzScale=Math.min(5,Math.max(1,s0*dist(e.touches)/d0));fzFit();}},{passive:false});
+  v.addEventListener('touchend',e=>{if(e.touches.length<2)d0=0;});
+  v.addEventListener('dblclick',()=>{fzScale=fzScale>1?1:2.5;fzFit();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('fzLb').classList.contains('open'))fzClose();});
+  window.addEventListener('resize',()=>{if(document.getElementById('fzLb').classList.contains('open'))fzFit();});
+})();
 document.getElementById('photoInput').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const url=URL.createObjectURL(f);const img=document.getElementById('preview');img.src=url;img.style.display='block';document.getElementById('photoInfo').textContent=f.name+' · '+Math.round(f.size/1024)+' КБ';});
 const today=new Date().toISOString().slice(0,10);
 document.getElementById('fuelDate').value=today;
