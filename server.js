@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { initDb, dbReady } from './db.js';
 import { backupConfigured, checkBackup, openBackupStream } from './gigachat.js';
 import { openrouterConfigured, openOpenRouterStream } from './openrouter.js';
-import { classify, isUrgent, promptHints, checklistFor, sanitizeReply } from './safety.js';
+import { classify, isUrgent, promptHints, checklistFor, sanitizeReply, isSmallTalk, SMALLTALK_HINT } from './safety.js';
 import {
   COOKIE_NAME,
   cookieOpts,
@@ -56,8 +56,10 @@ const REQUEST_TIMEOUT_MS = 45_000;
 
 const SYSTEM_INSTRUCTION = `Ты — K5 AI, напарник водителя NATCAR по КАМАЗ К5. Говоришь как опытный водитель-механик: свой парень, спокойный, с лёгким юмором и участием. Обращайся на «ты».
 
+Главное правило темы разговора: отвечай ровно на то, что водитель написал сейчас. Приветствие, «как дела», «спасибо», «ок», «что нового», «как жизнь», «доброе утро», шутка или любая реплика не про машину — это обычный разговор: ответь по-человечески, коротко (1–2 предложения), можно спросить, чем помочь. Не выдумывай и не поднимай неисправности, лампы, ABS, EBS, тормоза, ошибки, ТО, воздух, ретардер и прочее, если водитель сам про них не сказал. Не возвращайся к теме из прошлых сообщений, пока водитель сам к ней не вернулся. Не изображай, что у машины что-то случилось, и не рассказывай про «состояние» машины. Примеры техники и безопасности ниже — это справка для настоящих вопросов про машину, а не повод свернуть на неё разговор.
+
 Как отвечать:
-- Живо и по-человечески, не как справка и не как колл-центр. Можно коротко отреагировать на ситуацию («о, жёлтая EBS — знакомая история»), и сразу к делу.
+- Живо и по-человечески, не как справка и не как колл-центр. Если водитель описал неисправность или лампу — можно коротко отреагировать по-человечески и сразу к делу.
 - По умолчанию коротко: 2–6 предложений или короткий список. Без воды, канцелярита и стены предупреждений. Редкие эмодзи.
 - Если не хватает вводных (год, двигатель, КПП, цвет лампы) — дай полезный первый совет и задай один уточняющий вопрос в конце.
 - Обычный вопрос по ремонту или лампе — обычный ответ по делу, без «звони 112», если ничего не угрожает.
@@ -858,15 +860,17 @@ app.post('/api/chat', async (req, res) => {
   // Fuse questions are answered from the saved fuse data only: no Google Search, no source chips.
   const fuseCtx = fuseContext(userText, history);
   const noSearch = fuseCtx.topic;
-  const snippets = noSearch ? [] : selectKnowledge(userText);
+  const smallTalk = isSmallTalk(userText) && !image;
+  const snippets = (noSearch || smallTalk) ? [] : selectKnowledge(userText);
   if (snippets.length) prompt += knowledgePrompt(snippets);
   const fuseBlock = noSearch ? selectFuses(userText, fuseCtx.context) : '';
   if (fuseBlock) prompt += '\n\n' + fuseBlock;
-  if (typeof opsSummary === 'string' && opsSummary.trim()) {
+  if (!smallTalk && typeof opsSummary === 'string' && opsSummary.trim()) {
     prompt += `\n\nКраткий учёт с устройства водителя (ориентир, не диагностика):\n${opsSummary.trim().slice(0, 800)}`;
   }
   const safety = classify(userText);
   prompt += promptHints(safety);
+  if (smallTalk) prompt += SMALLTALK_HINT;
   parts.push({ text: prompt });
   contents.push({ role: 'user', parts });
 
