@@ -175,7 +175,9 @@ async function openChatResponse(messages, model, retryAuth = true) {
     return openChatResponse(messages, model, false);
   }
   if (res.statusCode !== 200) {
-    await readAll(res, 2000);
+    const body = await readAll(res, 2000);
+    // Log only the error shape (status, content type, short body); never credentials.
+    console.error('Backup http', res.statusCode, res.headers['content-type'] || '-', JSON.stringify(body.replace(/\s+/g, ' ').slice(0, 200)));
     throw httpError('backup-http-' + res.statusCode, res.statusCode);
   }
   return res;
