@@ -198,6 +198,7 @@ export function sanitizeReply(reply, flags = classify('')) {
   // K5 has a tilting cab, no bonnet
   const b2 = out;
   out = out.replace(new RegExp(w('откр\\S*|подн\\S*|подым\\S*') + '\\s+капот[а-яё]*', 'gi'), (m) => (m[0] === m[0].toUpperCase() ? 'Откинь' : 'откинь') + ' кабину')
+    .replace(new RegExp(w('откр\\S*|подн\\S*') + '\\s+моторн[а-яё]*\\s+отсек[а-яё]*', 'gi'), (m) => (m[0] === m[0].toUpperCase() ? 'Откинь' : 'откинь') + ' кабину')
     .replace(/из-под капота/gi, 'из-под кабины')
     .replace(/под капот(?:ом)?/gi, 'под кабиной');
   if (out !== b2) fixes.push('hood');
