@@ -224,7 +224,7 @@ export function sanitizeReply(reply, flags = classify('')) {
     const STEER = /(?:как\s+(?:там\s+|сам\s+|поживает\s+)?(?:наш\S*\s+|твой\s+|твоя\s+)?(?:к5|кама\S*|машин\S*|аппарат\S*|железк\S*|грузовик\S*|тягач\S*)|(?:давай|лучше)\s+(?:лучше\s+)?по\s+машин|я\s+больше\s+по\s+(?:железу|моторам)|что\s+по\s+(?:к5|машин\S*)\s+подсказать)/i;
     const kept = splitUnits(out).map((parts) => parts.filter((x) => !STEER.test(x)));
     const cleaned = joinUnits(kept);
-    if (cleaned && cleaned !== out) { out = cleaned; fixes.push('casualSteer'); }
+    if (cleaned !== out) { out = cleaned || 'Понял тебя 🙂 Рассказывай, я слушаю.'; fixes.push('casualSteer'); }
   }
   if (flags.offtopic && rx(w('картош|картоф|свекл|свёкл|капуст|ингредиент|варишь|вари |обжар|кандидат|голосуй|партию')).test(out)) {
     out = OFFTOPIC_REPLY; fixes.push('offtopic');
