@@ -375,7 +375,52 @@ async function primeStream(stream) {
 }
 
 // Gemini first; if it fails (error, 429, 5xx, timeout), retry the same request on the backup model.
-async function openStream(contents, systemInstruction) {
+const PROVIDERS = ['auto', 'gemini', 'gigachat'];
+
+function unavailableError(status = 502) {
+  const err = new Error('selected-model-unavailable');
+  err.status = status;
+  err.neutral = 'Выбранная модель сейчас не отвечает. Попробуй другую модель или режим «Авто».';
+  return err;
+}
+
+async function openBackupOnly(contents, systemInstruction) {
+  const b = await openBackupStream(contents, systemInstruction);
+  const stream = await primeStream(b.stream);
+  runtime.backup = 'ok';
+  return { stream, model: b.model, grounded: false, backup: true };
+}
+
+async function openStream(contents, systemInstruction, provider = 'auto') {
+  // Explicit choice: use only that model, no silent switch.
+  if (provider === 'gemini') {
+    if (!API_KEY) throw unavailableError(503);
+    try {
+      const opened = await withTimeout(
+        (async () => {
+          const o = await openGeminiStream(contents, systemInstruction);
+          o.stream = await primeStream(o.stream);
+          return o;
+        })(),
+        PRIMARY_TOTAL_MS,
+        'primary-total-timeout',
+      );
+      return opened;
+    } catch (error) {
+      console.error('Chat (gemini only) failed:', error?.status || error?.message || 'unknown');
+      throw Number(error?.status) === 429 ? error : unavailableError();
+    }
+  }
+  if (provider === 'gigachat') {
+    if (!backupConfigured()) throw unavailableError(503);
+    try {
+      return await openBackupOnly(contents, systemInstruction);
+    } catch (error) {
+      runtime.backup = 'error';
+      console.error('Chat (gigachat only) failed:', error?.status || error?.message || 'unknown');
+      throw Number(error?.status) === 429 ? error : unavailableError();
+    }
+  }
   let primaryError = null;
   if (API_KEY && !FORCE_BACKUP) {
     try {
@@ -584,7 +629,11 @@ app.post('/api/chat', async (req, res) => {
     return res.status(503).json({ error: 'Сервер ещё не настроен: на хостинге не задан ключ ИИ.' });
   }
 
-  const { message, history = [], image = null, opsSummary = null, chatId: incomingChatId = null } = req.body || {};
+  const { message, history = [], image = null, opsSummary = null, chatId: incomingChatId = null, provider: rawProvider = 'auto' } = req.body || {};
+  if (typeof rawProvider !== 'string' || !PROVIDERS.includes(rawProvider)) {
+    return res.status(400).json({ error: 'Неизвестный выбор модели.' });
+  }
+  const provider = rawProvider;
   if (typeof message !== 'string' || message.length > 6000) {
     return res.status(400).json({ error: 'Текст вопроса пустой или слишком длинный (максимум 6000 символов).' });
   }
@@ -624,7 +673,8 @@ app.post('/api/chat', async (req, res) => {
   const wantsStream = String(req.headers.accept || '').includes('text/event-stream');
 
   try {
-    const { stream, model, grounded, backup = false } = await openStream(contents, SYSTEM_INSTRUCTION);
+    const { stream, model, grounded, backup = false } = await openStream(contents, SYSTEM_INSTRUCTION, provider);
+    console.log('Chat answered by', backup ? 'backup' : 'primary', 'mode=' + provider);
 
     if (wantsStream) {
       res.status(200);
@@ -706,8 +756,8 @@ app.post('/api/chat', async (req, res) => {
     }
     return res.json({ reply, model, sources, grounded: grounded && sources.length > 0, chatId: savedChatId });
   } catch (error) {
-    const msg = safeErrorMessage(error);
-    runtime.gemini = 'error';
+    const msg = error?.neutral || safeErrorMessage(error);
+    if (provider !== 'gigachat') runtime.gemini = 'error';
     runtime.lastError = msg;
     runtime.lastErrorAt = new Date().toISOString();
     console.error('Chat request failed:', error?.status || error?.message || 'unknown error');

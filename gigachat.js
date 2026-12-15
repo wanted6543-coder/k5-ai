@@ -11,7 +11,8 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const AUTH_KEY = process.env.GIGACHAT_AUTH_KEY || '';
 const SCOPE = process.env.GIGACHAT_SCOPE || 'GIGACHAT_API_PERS';
-const API_BASE = (process.env.GIGACHAT_API_BASE || 'https://api.giga.chat').replace(/\/$/, '');
+// API base includes the version prefix: https://api.giga.chat/v1 (legacy host: https://gigachat.devices.sberbank.ru/api/v1).
+const API_BASE = (process.env.GIGACHAT_API_BASE || 'https://api.giga.chat/v1').replace(/\/$/, '');
 const OAUTH_URLS = (process.env.GIGACHAT_OAUTH_URL
   ? [process.env.GIGACHAT_OAUTH_URL]
   : ['https://ngw.devices.sberbank.ru:9443/api/v2/oauth', 'https://api.giga.chat/api/v2/oauth']);
@@ -160,7 +161,7 @@ function toMessages(contents, systemInstruction) {
 
 async function openChatResponse(messages, model, retryAuth = true) {
   const tk = await getToken();
-  const res = await request(API_BASE + '/api/v1/chat/completions', {
+  const res = await request(API_BASE + '/chat/completions', {
     method: 'POST',
     headers: {
       Authorization: 'Bearer ' + tk,

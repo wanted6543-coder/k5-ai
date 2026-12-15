@@ -213,6 +213,10 @@ label.tiny{display:block;margin:14px 0 6px;font-size:12px;color:var(--muted);fon
 .typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
 @keyframes blink{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.model-pick{display:flex;gap:2px;padding:3px;margin:0 auto 8px;width:max-content;max-width:100%;background:var(--elev);border:1px solid var(--line);border-radius:999px}
+.model-pick button{appearance:none;-webkit-appearance:none;border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:500;line-height:1;min-height:36px;padding:0 16px;border-radius:999px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background .18s,color .18s}
+.model-pick button[aria-checked="true"]{background:var(--cyan);color:#fff;box-shadow:0 2px 10px rgba(0,163,226,.35)}
+.model-pick button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 .composer-wrap{padding:8px 12px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(to top, var(--bg) 60%, transparent)}
 .composer{
   display:flex;gap:8px;align-items:flex-end;
@@ -348,6 +352,11 @@ label.tiny{display:block;margin:14px 0 6px;font-size:12px;color:var(--muted);fon
     <button class="ghost" onclick="clearChatImage()" style="margin-top:6px">Убрать фото</button>
   </div>
   <div class="composer-wrap">
+    <div class="model-pick" id="modelPick" role="radiogroup" aria-label="Выбор модели">
+      <button type="button" role="radio" data-m="auto" aria-checked="true">Авто</button>
+      <button type="button" role="radio" data-m="gemini" aria-checked="false">Gemini</button>
+      <button type="button" role="radio" data-m="gigachat" aria-checked="false">GigaChat</button>
+    </div>
     <div class="composer">
       <button class="icon-btn" onclick="document.getElementById('chatImageInput').click()" title="Добавить фото" aria-label="Добавить фото">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h3l2-2h6l2 2h3v12H4z"/><circle cx="12" cy="13" r="3.2"/></svg>
@@ -1253,6 +1262,13 @@ async function setConnection(){
 }
 window.addEventListener('online',setConnection);window.addEventListener('offline',setConnection);
 
+const MODEL_KEY='k5ai-model';
+const MODEL_CHOICES=['auto','gemini','gigachat'];
+function getModelChoice(){try{const v=localStorage.getItem(MODEL_KEY);return MODEL_CHOICES.includes(v)?v:'auto';}catch(e){return 'auto';}}
+function paintModelChoice(){const cur=getModelChoice();document.querySelectorAll('#modelPick button').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.m===cur)));}
+document.getElementById('modelPick').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(!b)return;try{localStorage.setItem(MODEL_KEY,b.dataset.m);}catch(err){}paintModelChoice();});
+paintModelChoice();
+
 function clearChatImage(){pendingImage=null;document.getElementById('chatImageInput').value='';document.getElementById('chatImageWrap').classList.add('hidden');}
 async function prepareImage(file){
   if(!file||!file.type.startsWith('image/'))throw new Error('Выберите файл изображения.');
@@ -1329,7 +1345,8 @@ async function send(){
       history:chatHistory.slice(-10),
       image:imageToSend?{data:imageToSend.data,mimeType:imageToSend.mimeType}:null,
       opsSummary:opsSummary()||null,
-      chatId:currentChatId
+      chatId:currentChatId,
+      provider:getModelChoice()
     };
     const ctrl=new AbortController();
     const timer=setTimeout(()=>ctrl.abort(),90000);
