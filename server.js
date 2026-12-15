@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { initDb, dbReady } from './db.js';
+import { backupConfigured, checkBackup, openBackupStream } from './gigachat.js';
 import {
   COOKIE_NAME,
   cookieOpts,
@@ -117,27 +118,30 @@ const runtime = {
   lastSuccessAt: null,
   checking: Boolean(API_KEY),
   search: 'unknown',
+  backup: backupConfigured() ? 'checking' : 'unset',
 };
+const FORCE_BACKUP = process.env.FORCE_BACKUP === '1';
+const PRIMARY_TOTAL_MS = 40_000;
 
 function safeErrorMessage(error) {
   const status = Number(error?.status) || 0;
   const raw = String(error?.message || '');
   if (status === 429 || /RESOURCE_EXHAUSTED|quota/i.test(raw)) {
-    return 'Достигнут лимит запросов к Gemini. Подождите минуту и попробуйте снова.';
+    return 'Достигнут лимит запросов к ИИ. Подожди минуту и попробуй снова.';
   }
   if (status === 503 || /UNAVAILABLE|high demand|overloaded/i.test(raw)) {
-    return 'Модель Gemini сейчас перегружена. Пробую запасной вариант или повторите через несколько секунд.';
+    return 'ИИ сейчас перегружен. Повтори через несколько секунд.';
   }
   if (status === 504 || /DEADLINE|timeout|TIMEOUT/i.test(raw)) {
-    return 'Gemini не успел ответить вовремя. Попробуйте ещё раз.';
+    return 'ИИ не успел ответить вовремя. Попробуй ещё раз.';
   }
   if (status === 404 || /NOT_FOUND|no longer available/i.test(raw)) {
-    return 'Указанная модель Gemini недоступна. Переключаюсь на рабочую модель.';
+    return 'Модель ИИ сейчас недоступна. Попробуй чуть позже.';
   }
   if (status === 401 || status === 403 || /API_KEY|PERMISSION|UNAUTHENTICATED/i.test(raw)) {
-    return 'Нет доступа к Gemini. Проверьте API-ключ на сервере.';
+    return 'Нет доступа к ИИ. Проверь ключ на сервере.';
   }
-  return 'Gemini временно недоступен. Проверьте подключение и попробуйте ещё раз.';
+  return 'ИИ временно недоступен. Попробуй ещё раз.';
 }
 
 function isTransient(error) {
@@ -305,7 +309,7 @@ async function generateStreamOnce(model, contents, systemInstruction, useSearch)
   );
 }
 
-async function openStream(contents, systemInstruction) {
+async function openGeminiStream(contents, systemInstruction) {
   let lastError;
 
   const tryModels = async (useSearch) => {
@@ -351,17 +355,73 @@ async function openStream(contents, systemInstruction) {
   throw lastError || new Error('Gemini unavailable');
 }
 
+// Waits for the first chunk so that errors before any output can still trigger the backup.
+async function primeStream(stream) {
+  const it = stream[Symbol.asyncIterator]();
+  const first = await withTimeout(it.next(), REQUEST_TIMEOUT_MS, 'first-chunk-timeout');
+  if (first.done) {
+    const err = new Error('empty-stream');
+    err.status = 502;
+    throw err;
+  }
+  return (async function* resumed() {
+    yield first.value;
+    for (;;) {
+      const next = await it.next();
+      if (next.done) return;
+      yield next.value;
+    }
+  })();
+}
+
+// Gemini first; if it fails (error, 429, 5xx, timeout), retry the same request on the backup model.
+async function openStream(contents, systemInstruction) {
+  let primaryError = null;
+  if (API_KEY && !FORCE_BACKUP) {
+    try {
+      const hit = await withTimeout(
+        (async () => {
+          const opened = await openGeminiStream(contents, systemInstruction);
+          opened.stream = await primeStream(opened.stream);
+          return opened;
+        })(),
+        PRIMARY_TOTAL_MS,
+        'primary-total-timeout',
+      );
+      return hit;
+    } catch (error) {
+      primaryError = error;
+      console.error('Primary model failed, trying backup:', error?.status || error?.message || 'unknown');
+    }
+  }
+  if (backupConfigured()) {
+    try {
+      const b = await openBackupStream(contents, systemInstruction);
+      const stream = await primeStream(b.stream);
+      runtime.backup = 'ok';
+      console.log('Backup model answered');
+      return { stream, model: b.model, grounded: false, backup: true };
+    } catch (error) {
+      runtime.backup = 'error';
+      console.error('Backup model failed:', error?.status || error?.message || 'unknown');
+      throw primaryError || error;
+    }
+  }
+  throw primaryError || new Error('AI unavailable');
+}
+
 app.get('/api/health', (_req, res) => {
-  const ready = Boolean(API_KEY) && runtime.gemini === 'ok';
+  const ready = (Boolean(API_KEY) && runtime.gemini === 'ok') || runtime.backup === 'ok';
   res.json({
     ok: true,
-    configured: Boolean(API_KEY),
+    configured: Boolean(API_KEY) || backupConfigured(),
     ready,
     gemini: runtime.gemini,
     model: runtime.model,
     search: runtime.search,
+    backup: runtime.backup,
     db: dbReady() ? 'ok' : (process.env.DATABASE_URL ? 'error' : 'unset'),
-    lastError: runtime.gemini === 'ok' ? null : runtime.lastError,
+    lastError: ready ? null : runtime.lastError,
     lastSuccessAt: runtime.lastSuccessAt,
   });
 });
@@ -520,8 +580,8 @@ app.post('/api/chats/:id/messages', requireUser, async (req, res) => {
 });
 
 app.post('/api/chat', async (req, res) => {
-  if (!API_KEY) {
-    return res.status(503).json({ error: 'Сервер ещё не настроен: на хостинге не задан ключ Gemini.' });
+  if (!API_KEY && !backupConfigured()) {
+    return res.status(503).json({ error: 'Сервер ещё не настроен: на хостинге не задан ключ ИИ.' });
   }
 
   const { message, history = [], image = null, opsSummary = null, chatId: incomingChatId = null } = req.body || {};
@@ -564,7 +624,7 @@ app.post('/api/chat', async (req, res) => {
   const wantsStream = String(req.headers.accept || '').includes('text/event-stream');
 
   try {
-    const { stream, model, grounded } = await openStream(contents, SYSTEM_INSTRUCTION);
+    const { stream, model, grounded, backup = false } = await openStream(contents, SYSTEM_INSTRUCTION);
 
     if (wantsStream) {
       res.status(200);
@@ -593,7 +653,7 @@ app.post('/api/chat', async (req, res) => {
           runtime.lastErrorAt = new Date().toISOString();
           res.write(`data: ${JSON.stringify({ error: runtime.lastError })}\n\n`);
         } else {
-          runtime.gemini = 'ok';
+          if (!backup) runtime.gemini = 'ok';
           runtime.lastError = null;
           runtime.lastSuccessAt = new Date().toISOString();
           if (sources.length) runtime.search = 'ok';
@@ -632,7 +692,7 @@ app.post('/api/chat', async (req, res) => {
       runtime.lastErrorAt = new Date().toISOString();
       return res.status(502).json({ error: runtime.lastError });
     }
-    runtime.gemini = 'ok';
+    if (!backup) runtime.gemini = 'ok';
     runtime.lastError = null;
     runtime.lastSuccessAt = new Date().toISOString();
     if (sources.length) runtime.search = 'ok';
@@ -650,7 +710,7 @@ app.post('/api/chat', async (req, res) => {
     runtime.gemini = 'error';
     runtime.lastError = msg;
     runtime.lastErrorAt = new Date().toISOString();
-    console.error('Gemini request failed:', error?.status || error?.message || 'unknown error');
+    console.error('Chat request failed:', error?.status || error?.message || 'unknown error');
     const status = Number(error?.status) === 429 ? 429 : 502;
     return res.status(status).json({ error: msg });
   }
@@ -666,6 +726,14 @@ app.listen(PORT, '0.0.0.0', () => {
   initDb().catch((error) => {
     console.error('Postgres init failed:', error?.message || error);
   });
+  if (backupConfigured()) {
+    checkBackup()
+      .then(() => { runtime.backup = 'ok'; console.log('Backup model ready'); })
+      .catch((error) => {
+        runtime.backup = 'error';
+        console.error('Backup model check failed:', error?.status || error?.message || 'unknown');
+      });
+  }
   resolveModel().catch((error) => {
     console.error('Initial Gemini resolve failed:', error?.message || error);
   });

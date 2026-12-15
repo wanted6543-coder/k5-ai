@@ -1246,9 +1246,9 @@ async function setConnection(){
     for(let i=0;i<8 && !h.ok;i++){await new Promise(r=>setTimeout(r,3000));h=await fetchHealth(12000);}
   }
   if(!h.ok){healthState={ready:false};setStatus('Нет связи','bad');return;}
-  if(h.ready && h.gemini==='ok'){healthState={ready:true,model:h.model};setStatus('Готов','ok');return;}
+  if(h.ready){healthState={ready:true,model:h.model};setStatus('Готов','ok');return;}
   if(h.configured && (h.gemini==='checking' || !h.ready && !h.lastError)){healthState={ready:false};setStatus('Подключение…','wake');return;}
-  if(h.configured){healthState={ready:false,err:h.lastError};setStatus('Gemini недоступен','bad');return;}
+  if(h.configured){healthState={ready:false,err:h.lastError};setStatus('ИИ недоступен','bad');return;}
   healthState={ready:false};setStatus('Нужен ключ','warn');
 }
 window.addEventListener('online',setConnection);window.addEventListener('offline',setConnection);
@@ -1370,7 +1370,7 @@ async function send(){
     const local=answer(q||'фото');
     const msg=err.message==='offline'
       ?'Сейчас нет интернета. Перехожу в офлайн-режим.\n\n'+local
-      : (err.message||'Не удалось связаться с Gemini.')+'\n\n'+local;
+      : (err.message||'Не удалось связаться с ИИ.')+'\n\n'+local;
     ai.msg.classList.add('error');
     setBubbleText(ai.bubble,msg,true);
   }finally{btn.disabled=false;}
