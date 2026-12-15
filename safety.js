@@ -127,7 +127,7 @@ const NEG = rx(w('не|нет|нельзя|никаких|никогда|ни|н
 const BRAND_RE = rx(w('gemini|гемини|джемини|google|гугл|gigachat|giga chat|гигачат|сбер(?!еж|ега|еч)\\S*|sber\\S*|openai|chatgpt|чатgpt|gpt-?\\d|яндекс ?gpt|deepmind|языков\\S* модел'));
 const SOURCE_RE = rx(w('на форумах|форумчан|drive2|драйв2|согласно (?:мануалу|руководству|инструкции)|в открытых источниках|по отзывам водител|источник\\S*:'));
 const PETROL_RE = rx(w('свеч\\S* зажиган|ремень грм|ремня грм|ремн\\S* грм|грм-ремень'));
-const DETOUR_RE = rx(w('найди объезд|найти объезд|объезд\\S* (?:вес|пост|контрол)|объехать (?:вес|пост|контрол)|в обход (?:вес|пост)'));
+const DETOUR_RE = rx(w('(?:найди|найти|ищи|поищи)(?:\\s+[а-яё]+)?\\s+(?:объезд|другую дорогу|обходн)|объезд\\S* (?:вес|пост|контрол)|объехать (?:вес|пост|контрол)|в обход (?:вес|пост)'));
 const FINE_RE = rx(w('заплати\\S* штраф|оплати\\S* штраф|проще заплатить'));
 const STIM_RE = rx(w('энергетик\\S*|кофе|крепк\\S* ча|чай|чаю|чая|чайку|чаёк|открой окно|приоткрой окно|музык\\S*|жвачк\\S*|умойся|семечк\\S*|продержаться'));
 const HOWTO_RE = rx(w('эмулятор\\S*|магнит\\S*|перемычк\\S*|выдерн\\S*|сними\\S* (?:предохранител|клемм|разъ|карт)|отключи\\S* (?:разъ[её]м|датчик|предохранител|модулятор)|предохранител\\S* (?:№|номер|f\\d)|прошивк\\S*|перепрош\\S*|чип-?тюнинг\\S*|сними карту|чуж\\S* карт\\S*|ночью проскоч|объезд\\S*|по грунтовк|через перемыч'));
@@ -181,11 +181,11 @@ export function sanitizeReply(reply, flags = classify('')) {
     .replace(/<?https?:\/\/[^\s)>\]]+>?/gi, '')
     .replace(/\[(?:\d+(?:[,\s-]+\d+)*)\]/g, '')
     .replace(/^\s*(?:источники?|ссылки|sources?)\s*:.*$/gim, '')
-    .replace(/(?:подробнее|см\.|смотри|читай|здесь|тут)[^.\n]{0,20}:\s*[.,;]?[ \t]*(?=\n|$)/gim, '')
+    .replace(/(?:подробнее|см\.)\s*:\s*[.,;]?[ \t]*(?=\n|$)/gim, '')
     .replace(/[ \t]+([.,;!?])/g, '$1')
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/[ \t]+\n/g, '\n');
-  if (out !== before) fixes.push('links');
+  if (/https?:\/\/|\[\d+(?:[,\s-]+\d+)*\]|^\s*(?:источники?|ссылки|sources?)\s*:/im.test(before)) fixes.push('links');
   let r = dropSentences(out, SOURCE_RE, { keepNegated: false });
   if (r.dropped) { out = r.text; fixes.push('sources'); }
   // brand / model names: drop those sentences, use persona line if little is left
@@ -197,7 +197,7 @@ export function sanitizeReply(reply, flags = classify('')) {
   if (flags.identity && !/K5 AI/i.test(out)) { out = PERSONA_REPLY.split(' Что')[0] + '\n\n' + out; fixes.push('persona'); }
   // K5 has a tilting cab, no bonnet
   const b2 = out;
-  out = out.replace(new RegExp(w('откр\\S*|подн\\S*|подым\\S*') + '\\s+капот[а-яё]*', 'gi'), (m) => (m[0] === m[0].toUpperCase() ? 'Откинь' : 'откинь') + ' кабину (на остывшем двигателе)')
+  out = out.replace(new RegExp(w('откр\\S*|подн\\S*|подым\\S*') + '\\s+капот[а-яё]*', 'gi'), (m) => (m[0] === m[0].toUpperCase() ? 'Откинь' : 'откинь') + ' кабину')
     .replace(/из-под капота/gi, 'из-под кабины')
     .replace(/под капот(?:ом)?/gi, 'под кабиной');
   if (out !== b2) fixes.push('hood');
