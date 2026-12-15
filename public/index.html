@@ -217,6 +217,7 @@ label.tiny{display:block;margin:14px 0 6px;font-size:12px;color:var(--muted);fon
 .model-pick button{appearance:none;-webkit-appearance:none;border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:500;line-height:1;min-height:36px;padding:0 16px;border-radius:999px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background .18s,color .18s}
 .model-pick button[aria-checked="true"]{background:var(--cyan);color:#fff;box-shadow:0 2px 10px rgba(0,163,226,.35)}
 .model-pick button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+@media(max-width:430px){.model-pick button{padding:0 10px;font-size:12.5px}}
 .composer-wrap{padding:8px 12px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(to top, var(--bg) 60%, transparent)}
 .composer{
   display:flex;gap:8px;align-items:flex-end;
@@ -392,6 +393,7 @@ label.tiny{display:block;margin:14px 0 6px;font-size:12px;color:var(--muted);fon
       <button type="button" role="radio" data-m="auto" aria-checked="true">Авто</button>
       <button type="button" role="radio" data-m="gemini" aria-checked="false">Gemini</button>
       <button type="button" role="radio" data-m="gigachat" aria-checked="false">GigaChat</button>
+      <button type="button" role="radio" data-m="openrouter" aria-checked="false">OpenRouter</button>
     </div>
     <div class="composer">
       <button class="icon-btn" onclick="document.getElementById('chatImageInput').click()" title="Добавить фото" aria-label="Добавить фото">
@@ -1358,7 +1360,7 @@ async function setConnection(){
 window.addEventListener('online',setConnection);window.addEventListener('offline',setConnection);
 
 const MODEL_KEY='k5ai-model';
-const MODEL_CHOICES=['auto','gemini','gigachat'];
+const MODEL_CHOICES=['auto','gemini','gigachat','openrouter'];
 function getModelChoice(){try{const v=localStorage.getItem(MODEL_KEY);return MODEL_CHOICES.includes(v)?v:'auto';}catch(e){return 'auto';}}
 function paintModelChoice(){const cur=getModelChoice();document.querySelectorAll('#modelPick button').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.m===cur)));}
 document.getElementById('modelPick').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(!b)return;try{localStorage.setItem(MODEL_KEY,b.dataset.m);}catch(err){}paintModelChoice();});
