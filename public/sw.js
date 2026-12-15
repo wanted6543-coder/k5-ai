@@ -1,4 +1,4 @@
-const CACHE = 'k5-ai-shell-v15';
+const CACHE = 'k5-ai-shell-v16';
 const SHELL = [
   '/',
   '/manifest.webmanifest',

@@ -189,29 +189,62 @@ try {
   console.error('Fuse data not loaded; continuing without it');
 }
 
-function selectFuses(query) {
+const FUSE_WORDS = /предохранител|реле|fuse|relay|плавк|блок\S*\s+(салон|аккумулятор|силов)/;
+
+// Finds fuse/relay ids (FU43, K16) and fuse words in a text. A bare "K5" is the truck, not a relay.
+function analyseFuse(text) {
+  const raw = String(text || '');
+  const asks = FUSE_WORDS.test(norm(raw));
+  const ids = new Set();
+  for (const m of raw.toUpperCase().matchAll(/\b(FU|K|К)\s?-?(\d{1,2})\b/g)) {
+    const kind = m[1] === 'FU' ? 'FU' : 'K';
+    const n = Number(m[2]);
+    if (kind === 'K' && !asks && (m[1] === 'К' || n === 5)) continue;
+    ids.add(kind + n);
+  }
+  return { ids, asks, topic: asks || ids.size > 0 };
+}
+
+// Fuse question now, or a short follow-up to a fuse question in the last turns.
+// Returns the extra context text (earlier fuse questions) and whether the topic is fuses.
+function fuseContext(query, history = []) {
+  const now = analyseFuse(query);
+  if (now.topic) return { topic: true, context: '' };
+  const words = norm(query).split(/\s+/);
+  const followUp = words.length <= 14 && words.some((w) => FOLLOW_UP.has(w));
+  if (!followUp) return { topic: false, context: '' };
+  const recent = (Array.isArray(history) ? history : []).slice(-4).filter((h) => h && h.role === 'user' && typeof h.text === 'string');
+  const prev = recent.filter((h) => analyseFuse(h.text).topic).map((h) => h.text.slice(0, 400));
+  return prev.length ? { topic: true, context: prev.join(' ') } : { topic: false, context: '' };
+}
+
+const FOLLOW_UP = new Set(['он', 'она', 'оно', 'они', 'его', 'ее', 'него', 'нее', 'этот', 'эта', 'этого', 'этой', 'такой', 'номинал', 'номинала', 'ампер', 'амперов', 'где', 'расположен', 'находится', 'сгорел', 'перегорел', 'поменять', 'заменить', 'а']);
+
+const FUSE_STOP = /^(предохранител|реле|relay|fuse|плавк|какой|какая|какие|какое|каком|каких|какого|который|котор|где|нужен|нужна|нужно|стоит|отвечает|отвечают|находится|находятся|номинал|ампер|него|неё|этот|этого|есть|надо|подскаж|скаж|расскаж|покаж|камаз|тягач|машин|схем|блок|салон|силов|защищает|сколько|какой|чтобы|можно|такой|такое|найти|найду|найд|искать|ищу|располож|подскаж|открыть|открыв|снять|крышк|вообще|нужны|мест)/;
+
+function selectFuses(query, context = '') {
   if (!fuseData || !query) return '';
   const text = String(query);
-  const q = norm(text);
-  const ids = new Set(
-    [...text.toUpperCase().matchAll(/\b(FU|K)\s?-?(\d{1,2})\b/g)].map((m) => m[1] + Number(m[2])),
-  );
-  const asksFuse = /предохранител|реле|fuse|плавк|блок\S*\s+(салон|аккумулятор|силов)/.test(q);
-  if (!ids.size && !asksFuse) return '';
+  const full = context ? text + ' ' + context : text;
+  const { ids, asks } = analyseFuse(full);
+  if (!ids.size && !asks) return '';
   const cab = fuseData.cabin || {};
+  const power = fuseData.power || {};
   const items = [
-    ...(cab.fuses || []).map((f) => ({ ...f, kind: 'предохранитель' })),
-    ...(cab.relays || []).map((f) => ({ ...f, kind: 'реле' })),
+    ...(cab.fuses || []).map((f) => ({ ...f, kind: 'предохранитель салонного блока' })),
+    ...(cab.relays || []).map((f) => ({ ...f, kind: 'реле салонного блока' })),
+    ...(power.items || []).map((f) => ({ id: 'Силовой блок, поз. ' + f.n, kind: 'силовой блок', purpose: f.purpose, rating: f.rating })),
   ];
-  const stop = /^(предохранител|реле|какой|какая|какие|где|нужен|стоит|отвечает|находится)/;
-  const terms = q.split(/\s+/).filter((w) => w.length > 3 && !stop.test(w));
   const fmt = (f) => {
     let line = f.id + ' (' + f.kind + (f.rating ? ', ' + f.rating : '') + '): ' + (f.purpose || 'резерв/не указано');
     for (const v of f.variants || []) line += '; вариант: ' + (v.purpose || '') + (v.rating ? ', ' + v.rating : '');
     return line;
   };
+  const terms = norm(full).split(/\s+/).filter((w) => w.length > 3 && !FUSE_STOP.test(w) && !/^(fu|k)\d/.test(w));
   let hits = items.filter((f) => ids.has(f.id));
+  let searched = false;
   if (!hits.length && terms.length) {
+    searched = true;
     hits = items
       .map((f) => {
         const hay = norm([f.purpose, ...(f.variants || []).map((v) => v.purpose)].join(' '));
@@ -219,23 +252,40 @@ function selectFuses(query) {
       })
       .filter((x) => x.s > 0)
       .sort((a, b) => b.s - a.s)
-      .slice(0, 6)
+      .slice(0, 10)
       .map((x) => x.f);
   }
-  const lines = hits.slice(0, 6).map(fmt);
-  let out = 'Справка по блокам К5 (используй как ориентир, не упоминай источник).\n';
+  let out = 'ДАННЫЕ ПО ПРЕДОХРАНИТЕЛЯМ И РЕЛЕ К5 из сохранённой схемы приложения. Это ЕДИНСТВЕННЫЙ источник для ответа на этот вопрос.\n';
+  out += 'Правила:\n';
+  out += '1. Отвечай только по этим данным. Из памяти и из интернета номера, номиналы и назначения не добавляй.\n';
+  out += '2. Если запрошенного предохранителя, реле или устройства нет в строках ниже, прямо скажи, что в сохранённой схеме этого нет. Не придумывай номер и номинал и не подставляй вместо него похожую по смыслу позицию. Отправь в раздел меню «Предохранители»: там схемы блоков и поиск по списку.\n';
+  out += '3. Номер, номинал и назначение называй точно как в строках. Не упоминай, откуда схема.\n\n';
   out += 'Салонный блок: ' + (cab.location || '') + '\n';
-  out += 'Силовой блок: ' + ((fuseData.power || {}).location || '') + '\n';
-  if (lines.length) out += lines.join('\n') + '\n';
-  out += 'Назначение зависит от года выпуска, двигателя и комплектации; сверять с наклейкой на крышке блока. Менять только на такой же номинал, без перемычек. Схемы есть в разделе меню «Предохранители».';
+  out += 'Силовой блок: ' + (power.location || '') + '\n';
+  if (hits.length) {
+    out += '\nНайдено в сохранённом списке по вопросу:\n' + hits.slice(0, 10).map(fmt).join('\n') + '\n';
+  } else if (searched) {
+    out += '\nПО ЭТОМУ ВОПРОСУ В СОХРАНЁННОМ СПИСКЕ НИЧЕГО НЕ НАЙДЕНО (искали: ' + terms.slice(0, 5).join(', ') + '). Скажи, что такой позиции в сохранённой схеме нет, и отправь в раздел «Предохранители». Не называй никакой номер и номинал.\n';
+  } else {
+    out += '\nСиловой блок (все позиции):\n' + items.filter((f) => f.kind === 'силовой блок').map(fmt).join('\n') + '\n';
+    out += 'В салонном блоке ' + (cab.fuses || []).length + ' предохранителей (FU) и ' + (cab.relays || []).length + ' реле (K). Полный список с поиском в разделе «Предохранители». Если нужен конкретный номер, попроси назвать устройство или номер FU/K, а не перечисляй всё подряд.\n';
+  }
+  out += '\nНазначение зависит от года выпуска, двигателя и комплектации: сверяй с наклейкой на крышке блока. Менять только на такой же номинал, без перемычек.';
   return out;
 }
 
-function selectKnowledge(query, limit = 2) {
+const KB_STOP = new Set(['как', 'что', 'где', 'для', 'при', 'или', 'чем', 'это', 'какой', 'какая', 'какие', 'какое', 'нужно', 'надо', 'можно', 'мне', 'меня', 'мой', 'моей', 'есть', 'если', 'когда', 'чтобы', 'почему', 'сколько', 'подскажи', 'скажи', 'камаз', 'тягач', 'расскажи', 'про', 'под', 'над', 'без', 'его', 'нет', 'так', 'тоже', 'ещё', 'еще', 'уже', 'вот', 'там', 'тут', 'она', 'они', 'оно']);
+const KB_MIN_SCORE = 4;
+const PROCEDURE_MIN_SCORE = 8;
+const PROCEDURE_BUDGET = 6500;
+
+function selectKnowledge(query, limit = 3) {
   const entries = knowledgeBase?.entries;
   if (!Array.isArray(entries) || !query) return [];
-  const terms = norm(query).split(/\s+/).filter((w) => w.length > 2);
+  const terms = norm(query).split(/\s+/).filter((w) => w.length > 2 && !KB_STOP.has(w))
+    .map((w) => (w.length > 5 ? w.slice(0, Math.max(4, w.length - 2)) : w));
   if (!terms.length) return [];
+  let budget = PROCEDURE_BUDGET;
   return entries
     .map((e) => {
       let score = 0;
@@ -251,13 +301,31 @@ function selectKnowledge(query, limit = 2) {
       }
       return { e, score };
     })
-    .filter((x) => x.score > 0)
+    .filter((x) => x.score >= KB_MIN_SCORE)
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
-    .map(({ e }) => ({
-      title: e.title,
-      summary: String(e.summary || '').slice(0, 220),
-    }));
+    .map(({ e, score }) => {
+      const content = String(e.content || '');
+      if (e.procedure && content && score >= PROCEDURE_MIN_SCORE && content.length <= budget) {
+        budget -= content.length;
+        return { title: e.title, procedure: true, content };
+      }
+      return { title: e.title, procedure: false, summary: String(e.summary || '').slice(0, 220) };
+    });
+}
+
+function knowledgePrompt(snippets) {
+  const req = snippets.filter((s) => s.procedure);
+  const brief = snippets.filter((s) => !s.procedure);
+  let out = '';
+  if (req.length) {
+    out += '\n\nОБЯЗАТЕЛЬНЫЕ ФАКТЫ по процедурам К5 (проверенные данные). Порядок шагов, условия и числа бери только отсюда, ничего не добавляй от себя и не меняй числа. Не упоминай, что это памятка или откуда данные. Если здесь нет ответа на вопрос, так и скажи, не выдумывай. Не используй слово «капот»: у К5 доступ к двигателю через опрокидываемую кабину.\n';
+    out += req.map((s, i) => (i + 1) + '. ' + s.title + '\n' + s.content).join('\n\n');
+  }
+  if (brief.length) {
+    out += '\n\nКраткая внутренняя памятка (не упоминай её и не ссылайся на источники):\n' + brief.map((s, i) => (i + 1) + '. ' + s.title + ': ' + s.summary).join('\n');
+  }
+  return out;
 }
 
 function extractSources(...chunks) {
@@ -379,7 +447,7 @@ async function generateStreamOnce(model, contents, systemInstruction, useSearch)
   );
 }
 
-async function openGeminiStream(contents, systemInstruction) {
+async function openGeminiStream(contents, systemInstruction, noSearch = false) {
   let lastError;
 
   const tryModels = async (useSearch) => {
@@ -412,12 +480,14 @@ async function openGeminiStream(contents, systemInstruction) {
     return null;
   };
 
-  try {
-    const hit = await tryModels(true);
-    if (hit) return hit;
-  } catch (error) {
-    if (error?.message !== 'search-unavailable') lastError = error;
-    console.error('Google Search grounding unavailable, falling back to model without search');
+  if (!noSearch) {
+    try {
+      const hit = await tryModels(true);
+      if (hit) return hit;
+    } catch (error) {
+      if (error?.message !== 'search-unavailable') lastError = error;
+      console.error('Google Search grounding unavailable, falling back to model without search');
+    }
   }
 
   const plain = await tryModels(false);
@@ -467,14 +537,14 @@ async function openExtraOnly(contents, systemInstruction) {
   return { stream, model: o.model, grounded: false, backup: true };
 }
 
-async function openStream(contents, systemInstruction, provider = 'auto') {
+async function openStream(contents, systemInstruction, provider = 'auto', noSearch = false) {
   // Explicit choice: use only that model, no silent switch.
   if (provider === 'gemini') {
     if (!API_KEY) throw unavailableError(503);
     try {
       const opened = await withTimeout(
         (async () => {
-          const o = await openGeminiStream(contents, systemInstruction);
+          const o = await openGeminiStream(contents, systemInstruction, noSearch);
           o.stream = await primeStream(o.stream);
           return o;
         })(),
@@ -511,7 +581,7 @@ async function openStream(contents, systemInstruction, provider = 'auto') {
     try {
       const hit = await withTimeout(
         (async () => {
-          const opened = await openGeminiStream(contents, systemInstruction);
+          const opened = await openGeminiStream(contents, systemInstruction, noSearch);
           opened.stream = await primeStream(opened.stream);
           return opened;
         })(),
@@ -785,12 +855,12 @@ app.post('/api/chat', async (req, res) => {
 
   const userText = message || 'Проанализируй приложенное изображение приборной панели КАМАЗ К5.';
   let prompt = userText;
-  const snippets = selectKnowledge(userText);
-  if (snippets.length) {
-    const block = snippets.map((e, i) => `${i + 1}. ${e.title}: ${e.summary}`).join('\n');
-    prompt += `\n\nКраткая внутренняя памятка (не упоминай её и не ссылайся на источники):\n${block}`;
-  }
-  const fuseBlock = selectFuses(userText);
+  // Fuse questions are answered from the saved fuse data only: no Google Search, no source chips.
+  const fuseCtx = fuseContext(userText, history);
+  const noSearch = fuseCtx.topic;
+  const snippets = noSearch ? [] : selectKnowledge(userText);
+  if (snippets.length) prompt += knowledgePrompt(snippets);
+  const fuseBlock = noSearch ? selectFuses(userText, fuseCtx.context) : '';
   if (fuseBlock) prompt += '\n\n' + fuseBlock;
   if (typeof opsSummary === 'string' && opsSummary.trim()) {
     prompt += `\n\nКраткий учёт с устройства водителя (ориентир, не диагностика):\n${opsSummary.trim().slice(0, 800)}`;
@@ -807,7 +877,7 @@ app.post('/api/chat', async (req, res) => {
     if (provider === 'auto' && isUrgent(safety)) {
       // Emergency in Auto: Gemini only; if it fails, a prepared checklist is safer than a backup-model answer.
       try {
-        opened = await openStream(contents, SYSTEM_INSTRUCTION, 'gemini');
+        opened = await openStream(contents, SYSTEM_INSTRUCTION, 'gemini', noSearch);
       } catch (error) {
         const checklist = checklistFor(safety);
         if (!checklist) throw error;
@@ -815,7 +885,7 @@ app.post('/api/chat', async (req, res) => {
         return sendPrepared(req, res, wantsStream, userText, checklist, incomingChatId);
       }
     } else {
-      opened = await openStream(contents, SYSTEM_INSTRUCTION, provider);
+      opened = await openStream(contents, SYSTEM_INSTRUCTION, provider, noSearch);
     }
     const { stream, model, grounded, backup = false } = opened;
     console.log('Chat answered by', backup ? 'backup' : 'primary', 'mode=' + provider);
