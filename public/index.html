@@ -1600,7 +1600,42 @@ document.getElementById('chatImageInput').addEventListener('change',async e=>{
 });
 
 /* Озвучка ответов голосом устройства (speechSynthesis, без серверов и ключей) */
-const TTS={ok:('speechSynthesis' in window)&&('SpeechSynthesisUtterance' in window),token:0,btn:null,warned:false};
+const TTS={ok:('speechSynthesis' in window)&&('SpeechSynthesisUtterance' in window),token:0,btn:null,warned:false,
+  // iPhone/iPad (в том числе iPad с «настольным» Safari): свои обходы для speechSynthesis
+  ios:/iP(hone|ad|od)/.test(navigator.userAgent||'')||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),
+  primed:false,priming:null,held:[],timer:null,watch:null,keep:null,cancelledAt:0,started:false};
+// Держим ссылки на фразы: Safari может удалить utterance сборщиком мусора до/во время речи, и события теряются
+function ttsHold(u){TTS.held.push(u); if(TTS.held.length>40) TTS.held.splice(0,TTS.held.length-40); return u;}
+function ttsBusy(){try{return !!(speechSynthesis.speaking||speechSynthesis.pending);}catch(e){return false;}}
+function ttsCancel(){
+  if(!TTS.ok) return;
+  // Отменяем, только если что-то действительно звучит или ждёт в очереди.
+  // Беззвучную разблокировку не трогаем: ответ прочитается сразу после неё.
+  if(TTS.priming && ttsBusy()) return;
+  if(ttsBusy()){
+    try{speechSynthesis.cancel();}catch(e){}
+    TTS.cancelledAt=Date.now();
+  }
+  TTS.priming=null;
+}
+function ttsClearTimers(){
+  if(TTS.timer){clearTimeout(TTS.timer);TTS.timer=null;}
+  if(TTS.watch){clearTimeout(TTS.watch);TTS.watch=null;}
+  if(TTS.keep){clearInterval(TTS.keep);TTS.keep=null;}
+}
+/* iPhone/iPad разрешают речь без нажатия только после того, как speak() один раз вызван прямо в нажатии.
+   Пустая фраза '' на части версий iOS для этого не годится — берём пробел с нулевой громкостью. */
+function primeSpeech(){
+  if(!TTS.ok||!TTS.ios) return;
+  try{
+    const u=ttsHold(new SpeechSynthesisUtterance(' '));
+    u.volume=0; u.rate=1; u.lang='ru-RU';
+    const done=()=>{ if(TTS.priming===u) TTS.priming=null; TTS.primed=true; };
+    u.onend=done; u.onerror=done; u.onstart=()=>{TTS.primed=true;};
+    TTS.priming=u;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
 const SPK_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5"/><path d="M18 7a7 7 0 0 1 0 10"/></svg>';
 const STOP_ICON='<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>';
 function speakOn(){try{return localStorage.getItem('k5ai-speak')==='1';}catch(e){return false;}}
@@ -1624,7 +1659,8 @@ function toggleSpeak(){
   const on=!speakOn();
   try{localStorage.setItem('k5ai-speak',on?'1':'0');}catch(e){}
   if(!on) stopSpeaking();
-  else{ try{speechSynthesis.speak(new SpeechSynthesisUtterance(''));}catch(e){} }
+  else if(TTS.ios) primeSpeech();
+  else{ try{speechSynthesis.speak(ttsHold(new SpeechSynthesisUtterance('')));}catch(e){} }
   paintSpeakToggle();
   speakNote(on?'Озвучка ответов включена':'Озвучка ответов выключена');
 }
@@ -1671,10 +1707,13 @@ function setSpeakBtn(btn,playing){
 }
 function stopSpeaking(){
   TTS.token++;
-  if(TTS.ok){try{speechSynthesis.cancel();}catch(e){}}
+  ttsClearTimers();
+  // cancel() только если что-то звучит или стоит в очереди: пустой cancel() перед speak() на iOS/Safari может съесть следующую фразу
+  ttsCancel();
+  if(TTS.held.length>40) TTS.held=[];
   if(TTS.btn){setSpeakBtn(TTS.btn,false);TTS.btn=null;}
 }
-function speakText(md,btn){
+function speakText(md,btn,auto){
   if(!TTS.ok) return;
   stopSpeaking();
   const text=ttsClean(md); if(!text) return;
@@ -1686,14 +1725,53 @@ function speakText(md,btn){
   const my=++TTS.token;
   TTS.btn=btn||null; if(btn) setSpeakBtn(btn,true);
   const chunks=ttsChunks(text);
-  const finish=()=>{ if(TTS.token!==my) return; if(TTS.btn){setSpeakBtn(TTS.btn,false);TTS.btn=null;} };
-  chunks.forEach((c,i)=>{
-    const u=new SpeechSynthesisUtterance(c);
-    u.lang='ru-RU'; if(voice) u.voice=voice; u.rate=1; u.pitch=1;
-    if(i===chunks.length-1){u.onend=finish;}
-    u.onerror=()=>finish();
-    try{speechSynthesis.speak(u);}catch(e){finish();}
-  });
+  TTS.started=false;
+  const finish=()=>{ if(TTS.token!==my) return; ttsClearTimers(); if(TTS.btn){setSpeakBtn(TTS.btn,false);TTS.btn=null;} };
+  // Все куски ставятся в очередь сразу, ссылки на них хранятся в TTS.held
+  const enqueue=()=>{
+    chunks.forEach((c,i)=>{
+      const u=ttsHold(new SpeechSynthesisUtterance(c));
+      u.lang='ru-RU'; if(voice) u.voice=voice; u.rate=1; u.pitch=1; u.volume=1;
+      u.onstart=()=>{ if(TTS.token===my) TTS.started=true; };
+      if(i===chunks.length-1) u.onend=finish;
+      u.onerror=(ev)=>{
+        if(TTS.token!==my) return;
+        const err=ev&&ev.error;
+        if(err==='interrupted'||err==='canceled') return;
+        if(i===chunks.length-1) finish();
+      };
+      try{speechSynthesis.speak(u);}catch(e){finish();}
+    });
+    try{if(speechSynthesis.paused) speechSynthesis.resume();}catch(e){}
+  };
+  const begin=()=>{
+    TTS.timer=null;
+    if(TTS.token!==my) return;
+    // Беззвучная «разблокировка» ещё звучит — дождаться её конца, не отменяя (cancel + speak сразу = тишина на iOS)
+    if(TTS.ios && TTS.priming){
+      const p=TTS.priming; let waited=0;
+      const wait=()=>{ TTS.timer=null; if(TTS.token!==my) return; if(TTS.priming===p && waited<1500){waited+=50;TTS.timer=setTimeout(wait,50);return;} TTS.priming=null; enqueue(); };
+      TTS.timer=setTimeout(wait,50);
+      return;
+    }
+    enqueue();
+    if(TTS.ios){
+      // Safari иногда оставляет синтез на паузе; и если автоозвучка так и не началась — подсказать нажать «Озвучить»
+      TTS.keep=setInterval(()=>{ if(TTS.token!==my){clearInterval(TTS.keep);TTS.keep=null;return;} try{ if(speechSynthesis.paused) speechSynthesis.resume(); if(!speechSynthesis.speaking&&!speechSynthesis.pending){clearInterval(TTS.keep);TTS.keep=null;} }catch(e){} },4000);
+      TTS.watch=setTimeout(()=>{
+        TTS.watch=null;
+        if(TTS.token!==my||TTS.started) return;
+        let busy=false; try{busy=speechSynthesis.speaking||speechSynthesis.pending;}catch(e){}
+        if(busy) return;
+        finish();
+        if(auto) speakNote('iPhone не дал озвучить ответ автоматически. Нажмите «Озвучить» под ответом.');
+      },2500);
+    }
+  };
+  // После cancel() Safari/iOS может потерять speak(), вызванный сразу следом — небольшая пауза
+  const since=Date.now()-TTS.cancelledAt;
+  if(TTS.ios && TTS.cancelledAt && since<300) TTS.timer=setTimeout(begin,300-since);
+  else begin();
 }
 function attachSpeak(msg,text){
   if(!TTS.ok||!msg||!text||msg.querySelector('.speak-btn')) return;
@@ -1762,7 +1840,11 @@ async function send(){
   const el=document.getElementById('q'), q=el.value.trim();
   if(!q && !pendingImage) return;
   stopSpeaking();
-  if(TTS.ok && speakOn()){try{speechSynthesis.speak(new SpeechSynthesisUtterance(''));}catch(e){}}
+  if(TTS.ok && speakOn()){
+    // если только что отменили прошлую озвучку, разблокировка не нужна: речь уже разрешена этим нажатием
+    if(TTS.ios){ if(!(TTS.cancelledAt && Date.now()-TTS.cancelledAt<300)) primeSpeech(); }
+    else{try{speechSynthesis.speak(ttsHold(new SpeechSynthesisUtterance('')));}catch(e){}}
+  }
   const imageToSend=pendingImage;
   const shown=q||(imageToSend?PHOTO_ONLY_TEXT:'');
   const thumb=imageToSend?await makeThumb(imageToSend.preview):null;
@@ -1814,7 +1896,7 @@ async function send(){
     setBubbleText(ai.bubble,reply,true);
     addSources(ai.msg, sources);
     attachSpeak(ai.msg, reply);
-    if(speakOn()) speakText(reply, ai.msg.querySelector('.speak-btn'));
+    if(speakOn()) speakText(reply, ai.msg.querySelector('.speak-btn'), true);
     chatHistory.push(thumb?{role:'user',text:shown,thumb}:{role:'user',text:shown},{role:'model',text:reply});
     if(currentUser) rememberServerChat(savedChatId, shown, reply);
     else persistLocal(shown, reply, thumb);
@@ -1828,7 +1910,7 @@ async function send(){
     setBubbleText(ai.bubble,msg,true);
     // offline / fallback answer: can be read aloud too
     attachSpeak(ai.msg, msg);
-    if(speakOn()) speakText(msg, ai.msg.querySelector('.speak-btn'));
+    if(speakOn()) speakText(msg, ai.msg.querySelector('.speak-btn'), true);
   }finally{btn.disabled=false;}
 }
 const qEl=document.getElementById('q');
