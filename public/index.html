@@ -406,6 +406,7 @@ label.tiny{display:block;margin:14px 0 6px;font-size:12px;color:var(--muted);fon
       <button type="button" role="radio" data-m="gemini" aria-checked="false">Gemini</button>
       <button type="button" role="radio" data-m="gigachat" aria-checked="false">GigaChat</button>
       <button type="button" role="radio" data-m="openrouter" aria-checked="false">OpenRouter</button>
+      <button type="button" role="radio" data-m="nvidia" aria-checked="false">NVIDIA</button>
     </div>
     <div class="composer">
       <button class="icon-btn" onclick="document.getElementById('chatImageInput').click()" title="Добавить фото" aria-label="Добавить фото">
@@ -1376,7 +1377,7 @@ async function setConnection(){
 window.addEventListener('online',setConnection);window.addEventListener('offline',setConnection);
 
 const MODEL_KEY='k5ai-model';
-const MODEL_CHOICES=['auto','gemini','gigachat','openrouter'];
+const MODEL_CHOICES=['auto','gemini','gigachat','openrouter','nvidia'];
 function getModelChoice(){try{const v=localStorage.getItem(MODEL_KEY);return MODEL_CHOICES.includes(v)?v:'auto';}catch(e){return 'auto';}}
 function paintModelChoice(){const cur=getModelChoice();document.querySelectorAll('#modelPick button').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.m===cur)));}
 document.getElementById('modelPick').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(!b)return;try{localStorage.setItem(MODEL_KEY,b.dataset.m);}catch(err){}paintModelChoice();});

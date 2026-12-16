@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { initDb, dbReady } from './db.js';
 import { backupConfigured, checkBackup, openBackupStream } from './gigachat.js';
 import { openrouterConfigured, openOpenRouterStream } from './openrouter.js';
+import { nvidiaConfigured, openNvidiaStream } from './nvidia.js';
 import { isNatcarPlaceQuestion, natcarReply } from './natcar.js';
 import { weatherReply } from './weather.js';
 import { classify, isUrgent, promptHints, checklistFor, sanitizeReply, isSmallTalk, SMALLTALK_HINT, isCasualOffTruck, CASUAL_HINT, liveDataReply } from './safety.js';
@@ -521,7 +522,7 @@ async function primeStream(stream) {
 }
 
 // Gemini first; if it fails (error, 429, 5xx, timeout), retry the same request on the backup model.
-const PROVIDERS = ['auto', 'gemini', 'gigachat', 'openrouter'];
+const PROVIDERS = ['auto', 'gemini', 'gigachat', 'openrouter', 'nvidia'];
 
 function unavailableError(status = 502) {
   const err = new Error('selected-model-unavailable');
@@ -541,6 +542,12 @@ async function openExtraOnly(contents, systemInstruction) {
   const o = await openOpenRouterStream(contents, systemInstruction);
   const stream = await primeStream(o.stream);
   return { stream, model: o.model, grounded: false, backup: true };
+}
+
+async function openNvidiaOnly(contents, systemInstruction) {
+  const n = await openNvidiaStream(contents, systemInstruction);
+  const stream = await primeStream(n.stream);
+  return { stream, model: n.model, grounded: false, backup: true };
 }
 
 async function openStream(contents, systemInstruction, provider = 'auto', noSearch = false) {
@@ -579,6 +586,15 @@ async function openStream(contents, systemInstruction, provider = 'auto', noSear
       return await openExtraOnly(contents, systemInstruction);
     } catch (error) {
       console.error('Chat (openrouter only) failed:', error?.status || error?.message || 'unknown');
+      throw Number(error?.status) === 429 ? error : unavailableError();
+    }
+  }
+  if (provider === 'nvidia') {
+    if (!nvidiaConfigured()) throw unavailableError(503);
+    try {
+      return await openNvidiaOnly(contents, systemInstruction);
+    } catch (error) {
+      console.error('Chat (nvidia only) failed:', error?.status || error?.message || 'unknown');
       throw Number(error?.status) === 429 ? error : unavailableError();
     }
   }
@@ -624,6 +640,17 @@ async function openStream(contents, systemInstruction, provider = 'auto', noSear
       primaryError = primaryError || error;
     }
   }
+  // Final fallback in Auto: NVIDIA.
+  if (nvidiaConfigured()) {
+    try {
+      const n = await openNvidiaOnly(contents, systemInstruction);
+      console.log('NVIDIA model answered');
+      return n;
+    } catch (error) {
+      console.error('NVIDIA model failed:', error?.status || error?.message || 'unknown');
+      primaryError = primaryError || error;
+    }
+  }
   throw primaryError || new Error('AI unavailable');
 }
 
@@ -638,6 +665,7 @@ app.get('/api/health', (_req, res) => {
     search: runtime.search,
     backup: runtime.backup,
     extra: openrouterConfigured() ? 'configured' : 'unset',
+    nvidia: nvidiaConfigured() ? 'configured' : 'unset',
     db: dbReady() ? 'ok' : (process.env.DATABASE_URL ? 'error' : 'unset'),
     lastError: ready ? null : runtime.lastError,
     lastSuccessAt: runtime.lastSuccessAt,
@@ -827,7 +855,7 @@ async function sendPrepared(req, res, wantsStream, userText, reply, incomingChat
 }
 
 app.post('/api/chat', async (req, res) => {
-  if (!API_KEY && !backupConfigured() && !openrouterConfigured()) {
+  if (!API_KEY && !backupConfigured() && !openrouterConfigured() && !nvidiaConfigured()) {
     return res.status(503).json({ error: 'Сервер ещё не настроен: на хостинге не задан ключ ИИ.' });
   }
 
