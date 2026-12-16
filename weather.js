@@ -293,6 +293,20 @@ const dayFrom = (text, history) => {
   return d;
 };
 
+// City of the latest weather answer in the dialogue («**Казань — погода**»), for follow-ups like «а послезавтра?».
+function prevWeatherCity(hist, depth = 6) {
+  for (let i = hist.length - 1; i >= 0 && i >= hist.length - depth; i--) {
+    const h = hist[i];
+    if (!h || h.role !== 'model') continue;
+    const m = String(h.text).match(/\*\*([^*\n]+?) — погода\*\*/);
+    if (m) return m[1].replace(/\s*\([^)]*\)\s*$/, '').trim();
+  }
+  return '';
+}
+async function placeByName(name) {
+  try { const p = await geocode(name); return p ? { ...p, big: true } : null; } catch { return 'err'; }
+}
+
 // Main entry. Returns a ready reply string, or '' when the message is not a weather question.
 export async function weatherReply(text = '', history = []) {
   try {
@@ -305,9 +319,17 @@ export async function weatherReply(text = '', history = []) {
     else if (last && last.role === 'model' && last.text.includes(ASK_CITY) && msg.length <= 60) mode = 'askedCity';
     else if (last && last.role === 'model' && / — погода\*\*/.test(last.text) && msg.length <= 50 && /^(?:а\s+)?(?:(?:в|во|по|для|у)\s+)?\S/i.test(msg) && !HARD_FAULT.test(norm(msg))) mode = 'afterWeather';
     if (!mode) return '';
-    if (mode === 'afterWeather' && !/^(?:а\s+)?(?:в|во|по|для|у)\s/i.test(norm(msg))) return '';
+    const prevCity = prevWeatherCity(hist);
+    // «а послезавтра?», «а на выходные?», «а в пятницу?»: same city as the last forecast, other days
+    const timeOnly = askedDays(msg).mode !== 'default';
+    if (mode === 'afterWeather' && !/^(?:а\s+)?(?:в|во|по|для|у)\s/i.test(norm(msg)) && !timeOnly) return '';
     let found;
     try { found = await findCities(msg, { bare: mode !== 'direct' }); } catch { found = { cities: [], failed: true }; }
+    if (!found.cities.length && prevCity && (timeOnly || mode === 'direct')) {
+      const p = await placeByName(prevCity);
+      if (p === 'err') return FAIL_REPLY;
+      if (p) found = { cities: [p], failed: false };
+    }
     if (!found.cities.length) {
       if (mode === 'direct') {
         if (found.failed) return FAIL_REPLY;

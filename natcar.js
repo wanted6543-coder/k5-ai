@@ -100,3 +100,61 @@ export function natcarReply(text) {
   }
   return 'Офисы NATCAR:\n' + cityList(D.offices) + '\n\nФилиалы (парки и базы):\n' + cityList(D.branches) + '\n- **Коломно** (база беспилотных грузовиков): ' + D.drone_base.address;
 }
+
+
+// ---- dialogue-wide NATCAR topic ----------------------------------------------------------------
+// Once the dialogue is about NATCAR places, short follow-ups («а телефон там есть?», «а в Новосибирске?»)
+// are answered from the saved list too, so no model can invent a street or a phone.
+const ALL_PLACES = () => [...D.offices, ...D.branches, D.drone_base];
+function mentionsSavedPlace(text) {
+  const s = String(text || '');
+  return s.includes('NATCAR') && (ALL_PLACES().some((x) => s.includes(x.address)) || s.includes(D.phone) || /в моём списке/.test(s));
+}
+export function natcarTopic(history = []) {
+  const h = (Array.isArray(history) ? history : []).filter((x) => x && typeof x.text === 'string').slice(-8);
+  return h.some((x) => (x.role === 'model' && mentionsSavedPlace(x.text)) || (x.role === 'user' && isNatcarPlaceQuestion(x.text, [])));
+}
+// last city named in the NATCAR part of the dialogue (from the bot's saved-list answers or the driver's words)
+function lastCity(history) {
+  // the driver's own words first: the bot's lists name many cities at once
+  const h = (Array.isArray(history) ? history : []).filter((x) => x && x.role === 'user' && typeof x.text === 'string').slice(-6);
+  for (let i = h.length - 1; i >= 0; i--) {
+    const t = norm(h[i].text);
+    const hit = [...D.offices, ...D.branches].filter((x) => x.stems.some((s) => new RegExp('(^| )' + s).test(t)));
+    if (hit.length) return { city: hit[0].city.replace(/ \(.*\)$/, ''), key: t };
+    const other = OTHER_CITIES.find((c) => t.includes(c));
+    if (other) return { city: null, key: other };
+  }
+  return null;
+}
+const FOLLOW_CONTACT = /(телефон\S*|номер\S*|позвонит\S*|звонит\S*|почт\S*|e ?mail|емейл|имейл|мейл|контакт\S*|связат\S*)/;
+const FOLLOW_PLACE = /(адрес\S*|где|находит\S*|офис\S*|филиал\S*|парк\S*|баз\S*|терминал\S*|там|тут|туда|склад\S*|проезд|как\s+добрат\S*)/;
+const TRUCK_WORDS = /(камаз|к5|двигател|кабин|масл|тормоз|ламп|предохран|реле|ремонт|запчаст|шин|колес|погод|прогноз|ebs|abs|ебс|абс)/;
+
+export function isNatcarFollowUp(text, history = []) {
+  if (!D) return false;
+  const t = norm(text);
+  if (!t || t.length > 120 || t.split(' ').length > 12) return false;
+  if (TRUCK_WORDS.test(t)) return false;
+  if (!natcarTopic(history)) return false;
+  const city = ALL_PLACES().some((x) => x.stems.some((s) => new RegExp('(^| )' + s).test(t))) || OTHER_CITIES.some((c) => t.includes(c));
+  return FOLLOW_CONTACT.test(t) || (city && (/^а\s/.test(t) || /^(и|ну)\s/.test(t) || t.split(' ').length <= 5 || FOLLOW_PLACE.test(t))) || (FOLLOW_PLACE.test(t) && (/^а\s/.test(t) || /(^| )(там|тут|туда)( |$)/.test(t)));
+}
+
+export function natcarFollowReply(text, history = []) {
+  const t = norm(text);
+  const named = findCity(t, D.offices).length || findCity(t, D.branches).length || D.drone_base.stems.some((s) => t.includes(s)) || OTHER_CITIES.some((c) => t.includes(c));
+  if (FOLLOW_CONTACT.test(t)) {
+    const p = named ? findCity(t, [...D.offices, ...D.branches])[0] : null;
+    const last = p ? { city: p.city.replace(/ \(.*\)$/, '') } : lastCity(history);
+    const where = last && last.city ? ' для точки в городе ' + last.city : '';
+    let r = 'Отдельного телефона или почты' + where + ' в моём списке нет, выдумывать не буду.\n\n';
+    r += 'Общие контакты NATCAR: телефон ' + D.phone + ', почта ' + D.email + '.';
+    r += '\n\nНомер конкретного офиса или филиала лучше уточнить у диспетчера.';
+    return r;
+  }
+  if (named) return natcarReply(t);
+  const last = lastCity(history);
+  if (last) return natcarReply((last.city || last.key) + ' ' + t);
+  return natcarReply(t);
+}
