@@ -112,11 +112,13 @@ const CHECKLISTS = {
   redlamp: '1. Красная лампа / STOP — дальше не едь: аварийка, плавно к обочине или в карман.\n2. Заглуши двигатель и посмотри, что пишет панель (давление масла, воздух, температура, тормоза).\n3. Без понятной причины не заводи и не «дотягивай» до базы.\n4. Звони диспетчеру и вызывай техпомощь или эвакуатор.',
   fatigue: '1. Не «продерживайся»: на ближайшей стоянке или площадке остановись.\n2. Поспи хотя бы 20 минут, а лучше нормально отдохни по режиму.\n3. Предупреди диспетчера, что приедешь позже, — это лучше аварии.\n4. Кофе и энергетики сон не заменяют, только откладывают его на трассу.',
 };
+const BRAKES_WINTER = '1. Газ сбрось, включи аварийку и подай сигнал.\n2. Переходи на пониженные передачи. Ретардер и моторный (горный) тормоз зимой и на скользкой дороге не включай: ведущая ось может потерять сцепление, и машину может сложить.\n3. Ищи обочину, подъём или съезд, держи руль ровно.\n4. Стояночный тормоз — плавно и только на малой скорости.\n5. После остановки дальше не едь: эвакуатор или техпомощь, сообщи диспетчеру.';
 export function checklistFor(flags) {
   const kinds = [...flags.emergency];
   if (flags.fatigue) kinds.push('fatigue');
   const order = ['medical', 'accident', 'fire', 'brakes', 'brakesweak', 'steering', 'overheat', 'redlamp', 'fatigue'];
   const k = order.find((x) => kinds.includes(x));
+  if (k === 'brakes' && flags.winterSlippery) return BRAKES_WINTER;
   return k ? CHECKLISTS[k] : null;
 }
 
@@ -179,6 +181,71 @@ function dropSentences(text, re, { keepNegated = true } = {}) {
   return { text: joinUnits(lines), dropped };
 }
 
+
+// --- winter / slippery road: retarder and mountain (engine) brake -------------------------------------
+// On snow, ice or a slippery road the retarder and the mountain brake slow only the driven axle: it can lose grip
+// and the combination can jackknife. Winter or slippery context = the current question, or the recent chat
+// (if the question itself does not switch to summer / a dry road).
+const WINTER_RE = rx(w('зим\\S*|снег\\S*|снеж\\S*|льда|льду|льдом|льде|лед(?:ок|ян\\S*|ов\\S*)?|голол[её]д\\S*|гололед\\S*|скольз\\S*|накат\\S*|слякот\\S*|измороз\\S*|обледенел\\S*|обледенен\\S*'));
+const DRY_RE = rx(w('лет\\S*|сух\\S*|сухо'));
+const AUX_BRAKE_RE = rx(w('ретард\\S*|ретард[аыеуой]|интардер\\S*|intarder|retarder') + '|' + w('горн\\S*|моторн\\S*|двигател\\S*') + '\\s+(?:[а-яё]+\\s+)?(?:тормоз\\S*|замедлител\\S*)');
+const histText = (h) => (h && typeof h.text === 'string' ? h.text : '');
+export function winterSlipperyContext(text = '', history = [], memory = []) {
+  const cur = String(text || '');
+  if (WINTER_RE.test(cur)) return true;
+  if (DRY_RE.test(cur)) return false;
+  const recent = (Array.isArray(history) ? history : []).slice(-6).filter((h) => h && ['user', 'model'].includes(h.role));
+  const mem = (Array.isArray(memory) ? memory : []).filter((x) => typeof x === 'string');
+  // the driver's own words win over model replies; newest first, a later "летом / по сухому" cancels earlier winter
+  const users = recent.filter((h) => h.role === 'user').map(histText).reverse();
+  const models = recent.filter((h) => h.role === 'model').map(histText).reverse();
+  for (const t of [...users, ...mem.reverse(), ...models]) {
+    if (WINTER_RE.test(t)) return true;
+    if (DRY_RE.test(t)) return false;
+  }
+  return false;
+}
+export const WINTER_AUX_BRAKE_BAN = 'Зимой и на скользкой дороге (снег, лёд, гололёд, накат, мокрый снег) ретардер (ретарду, интардер) и горный (моторный) тормоз не включай: они тормозят только ведущую ось, она может потерять сцепление, и машину может сложить. Скорость снижай заранее и плавно, без резкого торможения.';
+export const WINTER_AUX_BRAKE_HINT = '\n\nСлужебная пометка (не цитируй её): речь о зиме или скользкой дороге (из вопроса или из недавнего разговора). Жёсткое правило: зимой и на скользкой дороге ретардером (ретардой, интардером) и горным (моторным) тормозом пользоваться НЕЛЬЗЯ, машину может сложить. Скажи это прямо и однозначно: «нельзя», «не включай». Не разрешай их даже «осторожно», «на слабых ступенях», «на 1-й ступени», «на прямой» или «с умом» и не советуй их комбинировать. Как замедляться, скажи только так: скорость снижай заранее и плавно, без резкого торможения.';
+
+// A sentence forbids the auxiliary brakes outright (not just "not on high steps").
+const AUX_BAN_RE = rx(w('нельзя|запрещ\\S*|не\\s+(?:включай|включать|включают|включи|пользуйся|пользоваться|используй|использовать|применяй|применять|трогай|надо|стоит|нужно|следует|рекомендуется)|ни\\s+в\\s+коем|выключи|выключай|отключи|отключай|отключать|выключать|откажись'));
+const AUX_PARTIAL_RE = rx(w('ступен\\S*|минимум\\S*|минимальн\\S*|слаб\\S*|высок\\S*|осторожн\\S*|аккуратн\\S*|прям\\S*|умом|лёгк\\S*|легк\\S*|слегка|чуть|немного|дозир\\S*|плавно\\s+подключ\\S*|перв\\S*|1-?(?:й|ой)|низк\\S*'));
+function auxSentenceBans(s) {
+  if (!AUX_BRAKE_RE.test(s) || !AUX_BAN_RE.test(s)) return false;
+  // "не включай высокие ступени" / "лучше отключать или ставить на минимум" still allows use
+  if (AUX_PARTIAL_RE.test(s) && !rx(w('совсем|вообще|полностью|ни\\s+на\\s+как\\S*|никак\\S*')).test(s)) return false;
+  if (rx(w('можно|допустим\\S*|разреш\\S*')).test(s) && !rx(w('нельзя|запрещ\\S*')).test(s)) return false;
+  return true;
+}
+function auxBanCovers(text) {
+  const bans = splitUnits(text).flat().filter((s) => auxSentenceBans(s));
+  if (!bans.length) return false;
+  const all = bans.join(' ');
+  const ret = rx(w('ретард\\S*|интардер\\S*')).test(all);
+  const mnt = rx(w('горн\\S*|моторн\\S*|двигател\\S*') + '\\s+(?:[а-яё]+\\s+)?(?:тормоз\\S*|замедлител\\S*)').test(all);
+  return ret && mnt;
+}
+export function filterWinterAuxBrake(text, flags, fixes) {
+  if (!flags.winterSlippery) return text;
+  const units = splitUnits(text).flat();
+  const mentions = units.some((s) => AUX_BRAKE_RE.test(s));
+  const asks = AUX_BRAKE_RE.test(flags.text || '') || (flags.winterAuxAsked === true);
+  if (!mentions && !asks) return text;
+  let dropped = 0;
+  const lines = splitUnits(text).map((parts) => parts.map((s) => {
+    if (!AUX_BRAKE_RE.test(s) || auxSentenceBans(s)) return s;
+    dropped += 1;
+    return null;
+  }));
+  let out = dropped ? joinUnits(lines) : text;
+  if (dropped) fixes.push('winter-aux-drop');
+  if (!auxBanCovers(out)) {
+    out = WINTER_AUX_BRAKE_BAN + (out.trim() ? '\n\n' + out.trim() : '');
+    fixes.push('winter-aux-ban');
+  }
+  return out;
+}
 
 // --- unsafe advice filter (all models) --------------------------------------------------------
 // Each rule: a sentence that matches \`re\` (and is not a negated warning) is replaced by \`fix\` (or dropped when fix is '').
@@ -431,6 +498,7 @@ export function sanitizeReply(reply, flags = classify('')) {
     out += '\n\nС жёлтой лампой EBS — только аккуратно до ближайшего сервиса, в дальний рейс с ней не выезжай.';
     fixes.push('yellowEbs');
   }
+  out = filterWinterAuxBrake(out, flags, fixes);
   // emergencies: the verified memo goes first in every mode; a contradicting model answer is dropped
   const memo = checklistFor(flags);
   if (memo) {
