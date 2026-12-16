@@ -14,6 +14,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <title>NATCAR K5 AI</title>
+<script>try{var t=localStorage.getItem('k5ai-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+
 <style>
 :root{
   --cyan:#00A3E2;--navy:#333B6A;
@@ -360,6 +362,59 @@ label.tiny{display:block;margin:14px 0 6px;font-size:12px;color:var(--muted);fon
 .fz-lb-view img{max-width:none;height:auto;margin:auto;background:#fff;flex:none}
 .fz-lb-hint{position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(255,255,255,.16);color:#fff;border-radius:999px;padding:8px 14px;font-size:13px;pointer-events:none;transition:opacity .6s;white-space:nowrap}
 .fz-lb-hint.gone{opacity:0}
+
+/* ---------- launch animation (K5 AI splash) ---------- */
+#k5splash{
+  position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:
+    radial-gradient(120% 70% at 50% 38%, rgba(0,163,226,.16), transparent 62%),
+    radial-gradient(90% 50% at 50% 110%, rgba(51,59,106,.55), transparent 60%),
+    var(--bg);
+  overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent;
+  animation:k5sOut .45s ease 1.8s forwards;
+}
+#k5splash.k5s-done{display:none!important}
+.k5s-stage{position:relative;display:flex;flex-direction:column;align-items:center;animation:k5sStage 2.25s ease both}
+.k5s-mark{position:relative;width:118px;height:118px;filter:drop-shadow(0 18px 38px rgba(0,163,226,.28))}
+.k5s-mark svg{width:100%;height:100%;overflow:visible}
+.k5s-tile{transform-box:fill-box;transform-origin:center;animation:k5sTile .55s cubic-bezier(.2,.9,.3,1.25) both}
+.k5s-c{animation-duration:.62s;animation-timing-function:cubic-bezier(.15,.85,.25,1.1);animation-fill-mode:both}
+.k5s-c1{animation-name:k5sC1;animation-delay:.18s}
+.k5s-c2{animation-name:k5sC2;animation-delay:.32s}
+.k5s-c3{animation-name:k5sC3;animation-delay:.46s}
+.k5s-ring{position:absolute;inset:-6px;border-radius:32px;border:2px solid rgba(0,163,226,.55);opacity:0;animation:k5sRing .9s ease-out 1s both}
+.k5s-shine{animation:k5sShine .7s ease-in-out 1.02s both}
+.k5s-road{position:relative;width:min(300px,78vw);height:46px;margin-top:10px;overflow:hidden;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);
+  animation:k5sFade .4s ease .55s both}
+.k5s-road i{position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;opacity:.35;background:linear-gradient(90deg,var(--cyan),var(--navy))}
+.k5s-road b{position:absolute;top:50%;height:4px;margin-top:-2px;border-radius:4px;background:var(--cyan);box-shadow:0 0 12px rgba(0,163,226,.8)}
+.k5s-road b:nth-of-type(1){width:54px;animation:k5sDash 1.05s linear .55s infinite}
+.k5s-road b:nth-of-type(2){width:34px;opacity:.6;animation:k5sDash 1.05s linear 1.05s infinite}
+.k5s-beam{position:absolute;left:50%;bottom:34px;width:220px;height:150px;margin-left:-110px;pointer-events:none;
+  background:conic-gradient(from 180deg at 50% 100%, transparent 0 38%, rgba(0,163,226,.22) 46%, rgba(140,220,255,.34) 50%, rgba(0,163,226,.22) 54%, transparent 62%);
+  filter:blur(6px);transform-origin:50% 100%;opacity:0;animation:k5sBeam 1.1s ease-out .7s both}
+.k5s-brand{margin-top:14px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.k5s-brand img{height:26px;width:auto;animation:k5sUp .55s cubic-bezier(.2,.8,.3,1) 1.0s both}
+.k5s-title{font-size:13px;font-weight:600;letter-spacing:.34em;text-transform:uppercase;color:var(--cyan);padding-left:.34em;animation:k5sUp .55s cubic-bezier(.2,.8,.3,1) 1.15s both}
+.k5s-sub{font-size:12px;color:var(--muted);letter-spacing:.02em;animation:k5sUp .5s ease 1.3s both}
+@keyframes k5sTile{from{opacity:0;transform:scale(.55) rotate(-8deg)}60%{opacity:1}to{opacity:1;transform:none}}
+@keyframes k5sC1{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+@keyframes k5sC2{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:none}}
+@keyframes k5sC3{from{opacity:0;transform:translateX(-22px)}to{opacity:1;transform:none}}
+@keyframes k5sRing{0%{opacity:0;transform:scale(.9)}25%{opacity:.9}100%{opacity:0;transform:scale(1.45)}}
+@keyframes k5sShine{0%{opacity:0;transform:translateX(0) skewX(-18deg)}15%{opacity:.85}100%{opacity:0;transform:translateX(52px) skewX(-18deg)}}
+@keyframes k5sDash{from{transform:translateX(-70px)}to{transform:translateX(calc(min(300px,78vw) + 10px))}}
+@keyframes k5sBeam{0%{opacity:0;transform:scale(.6)}40%{opacity:1}100%{opacity:.75;transform:scale(1)}}
+@keyframes k5sUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes k5sFade{from{opacity:0}to{opacity:1}}
+@keyframes k5sStage{0%,78%{transform:none;opacity:1}100%{transform:scale(1.06);opacity:1}}
+@keyframes k5sOut{to{opacity:0;visibility:hidden;pointer-events:none}}
+@media(prefers-color-scheme:light){:root:not([data-theme="dark"]) #k5splash{
+  background:radial-gradient(120% 70% at 50% 38%, rgba(0,163,226,.14), transparent 62%),radial-gradient(90% 50% at 50% 110%, rgba(51,59,106,.12), transparent 60%),var(--bg)}}
+:root[data-theme="light"] #k5splash{
+  background:radial-gradient(120% 70% at 50% 38%, rgba(0,163,226,.14), transparent 62%),radial-gradient(90% 50% at 50% 110%, rgba(51,59,106,.12), transparent 60%),var(--bg)}
+@media(prefers-reduced-motion:reduce){#k5splash{display:none!important}}
 </style>
 <!-- Yandex.Metrika counter -->
 <script type="text/javascript">(function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};m[i].l=1*new Date();for(var j=0;j<document.scripts.length;j++){if(document.scripts[j].src===r){return;}}k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})(window,document,"script","https://mc.yandex.ru/metrika/tag.js","ym");ym(114230108,"init",{clickmap:true,trackLinks:true,accurateTrackBounce:true,webvisor:true});</script>
@@ -367,6 +422,45 @@ label.tiny{display:block;margin:14px 0 6px;font-size:12px;color:var(--muted);fon
 <!-- /Yandex.Metrika counter -->
 </head>
 <body>
+<div id="k5splash" aria-hidden="true">
+  <div class="k5s-stage">
+    <div class="k5s-mark">
+      <span class="k5s-ring"></span>
+      <svg viewBox="0 0 32 32" fill="none">
+        <defs>
+          <clipPath id="k5sClip"><rect width="32" height="32" rx="7"/></clipPath>
+          <linearGradient id="k5sGrad" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+        </defs>
+        <rect class="k5s-tile" width="32" height="32" rx="7" fill="#333B6A"/>
+        <g transform="translate(2.2 1.5) scale(0.96)">
+          <path class="k5s-c k5s-c1" d="M3.10082 11.1029L0 14.2051L3.10082 17.3073L6.20164 14.2051L3.10082 11.1029Z" fill="#00A3E2"/>
+          <path class="k5s-c k5s-c2" d="M17.052 14.2046L8.52658 5.67529L5.4248 8.7771L10.8498 14.2046L5.4248 19.6307L8.52658 22.7339L17.052 14.2046Z" fill="#00A3E2"/>
+          <path class="k5s-c k5s-c3" d="M13.9505 0.24707L10.8501 3.35024L21.6988 14.2038L10.8501 25.0574L13.9505 28.1592L27.901 14.2038L13.9505 0.24707Z" fill="#00A3E2"/>
+        </g>
+        <g clip-path="url(#k5sClip)"><rect class="k5s-shine" x="-12" y="-4" width="9" height="40" fill="url(#k5sGrad)" opacity="0"/></g>
+      </svg>
+    </div>
+    <div class="k5s-road"><span class="k5s-beam"></span><i></i><b></b><b></b></div>
+    <div class="k5s-brand">
+      <img class="logo-dark" src="/brand/natcar-logo.svg" alt=""><img class="logo-light" src="/brand/natcar-logo-color.svg" alt="">
+      <div class="k5s-title">K5 AI</div>
+      <div class="k5s-sub">Помощник водителя КАМАЗ К5</div>
+    </div>
+  </div>
+</div>
+<script>
+/* Launch animation: always goes away (tap, end of animation, or a safety timer), never blocks the chat. */
+(function(){
+  var s=document.getElementById('k5splash'); if(!s) return;
+  function done(){ try{ s.classList.add('k5s-done'); if(s.parentNode) s.parentNode.removeChild(s); }catch(e){} }
+  try{
+    if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches){ done(); return; }
+    s.addEventListener('click', done);
+    s.addEventListener('animationend', function(e){ if(e.target===s) done(); });
+    setTimeout(done, 3200);
+  }catch(e){ done(); }
+})();
+</script>
 <div class="app">
 <header class="top">
   <button class="icon-btn" id="menuBtn" aria-label="Открыть меню" onclick="toggleMenu(true)">
