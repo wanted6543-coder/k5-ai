@@ -1,11 +1,11 @@
 // NVIDIA client (OpenAI-compatible chat API at integrate.api.nvidia.com).
 // Used on explicit choice "NVIDIA", and in Auto only after Gemini, the backup model and OpenRouter all fail.
 // Streams only the final answer text; the model's reasoning tokens (reasoning_content) are ignored.
-// z-ai/glm-5.3-flash stopped responding (timeouts), so qwen/qwen4-35b-a3b is first, with the Nemotron nano model as backup.
+// z-ai/glm-5.3-flash stopped responding (timeouts). Main model: Nemotron 3 Ultra, with Qwen as backup if Ultra fails.
 const API_URL = 'https://integrate.api.nvidia.com/v1/chat/completions';
 const DEFAULT_MODELS = [
+  'nvidia/nemotron-3-ultra-550b-a55b',
   'qwen/qwen4-35b-a3b',
-  'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
 ];
 const MODELS = (process.env.NVIDIA_MODELS
   ? process.env.NVIDIA_MODELS.split(',').map((m) => m.trim()).filter(Boolean)
