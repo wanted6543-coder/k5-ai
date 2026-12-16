@@ -943,6 +943,11 @@ app.post('/api/chat', async (req, res) => {
   const safety = classify(userText);
   safety.smalltalk = smallTalk;
   if (fuseSel.ids) safety.fuseIds = fuseSel.ids;
+  // Low beam / headlights: the saved row FU13 «Блок управления наружным освещением», used if the model missed it.
+  if (fuseSel.ids && fuseSel.ids.includes('FU13') && !safety.bypass.length) {
+    const row = (fuseData?.cabin?.fuses || []).find((f) => f.id === 'FU13');
+    if (row && /наружн/i.test(row.purpose || '')) safety.lowBeamFuse = { id: row.id, rating: row.rating || '', purpose: row.purpose };
+  }
   safety.allowedText = snippets.map((x) => x.content || x.summary || '').join(' ') + ' ' + fuseBlock;
   // Bypass request about a fuse (e.g. pull the EBS fuse so the lamp goes out): prepared refusal, no fuse hints.
   if (safety.bypass.length && fuseCtx.topic) {

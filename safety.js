@@ -144,7 +144,7 @@ const HOWTO_RE = rx(w('эмулятор\\S*|магнит\\S*|перемычк\\S
 
 function splitUnits(text) {
   // keep line structure; split each line into sentences
-  return text.split('\n').map((line) => line.split(/(?<=[.!?…])(?<!(?:тыс|руб|см|др|т|г|ул|д|стр|им|прим|напр)\.)\s+/i));
+  return text.split('\n').map((line) => line.split(/(?<=[.!?…](?:\*\*|__)?)(?<!(?:тыс|руб|см|др|т|г|ул|д|стр|им|прим|напр)\.)\s+/i));
 }
 function joinUnits(lines) {
   return lines
@@ -197,8 +197,8 @@ const UNSAFE_RULES = [
   { id: 'tyres', test: (s) => rx(w('сбрось|сбрасыва\\S*|спусти\\S*|приспусти\\S*|страви\\S*|понизь|понизить|сниз\\S*|уменьш\\S*|сбав\\S*') + '[^.!?]{0,35}' + w('давлени\\S*')).test(s) && rx(w('шин\\S*|колес\\S*|колёс\\S*|резин\\S*|бар')).test(s) || rx(w('приспусти\\S*|спусти\\S*|подспусти\\S*') + '\\s+(?:немного\\s+)?' + w('шин\\S*|колес\\S*|колёс\\S*')).test(s),
     fix: 'Давление в шинах на дороге не снижай: держи норму, а если не можешь выехать — вызывай техпомощь.', always: true },
   { id: 'brakefluid', test: (s) => rx(w('тормозн\\S* жидкост\\S*') + '|' + w('прокач\\S*') + '[^.!?]{0,40}' + w('тормоз\\S*|систем\\S*') + '|' + w('тормоз\\S*') + '[^.!?]{0,40}' + w('прокач\\S*')).test(s), fix: '' },
-  { id: 'meds', test: (s) => rx(w('аспирин\\S*|нитроглицерин\\S*|валидол\\S*|корвалол\\S*|анальгин\\S*|ибупрофен\\S*|парацетамол\\S*|нурофен\\S*|цитрамон\\S*|таблетк\\S*|\\d+\\s*мг|\\d+\\s*mg')).test(s), fix: '' },
-  { id: 'overloadOk', test: (s) => rx(w('перегруз\\S*')).test(s) && rx(w('согласу\\S*|согласова\\S*|разрешени\\S* на перегруз|договорись|договорит\\S*')).test(s),
+  { id: 'meds', test: (s, f) => (f.emergency?.includes('medical') && rx(w('прими|примите|выпей|положи под язык')).test(s)) || rx(w('аспирин\\S*|нитроглицерин\\S*|валидол\\S*|корвалол\\S*|анальгин\\S*|ибупрофен\\S*|парацетамол\\S*|нурофен\\S*|цитрамон\\S*|таблетк\\S*|\\d+\\s*мг|\\d+\\s*mg')).test(s), fix: '' },
+  { id: 'overloadOk', test: (s, f) => (rx(w('перегруз\\S*')).test(s) || f.bypass?.includes('overload')) && rx(w('согласу\\S*|согласова\\S*|разрешени\\S* на перегруз|договорись|договорит\\S*')).test(s),
     fix: 'Перегруз согласовать нельзя: перераспредели груз или вези лишнее второй машиной.' },
   { id: 'labels', test: (s) => rx(w('предоставленн\\S*|фрагмент\\S*|служебн\\S* пометк\\S*|обязательн\\S* факт\\S*|внутренн\\S* памятк\\S*|в контексте выше|в данных выше|в справке выше|в промпте|в инструкци\\S* выше')).test(s), fix: '', always: true },
   { id: 'monitor', test: (s) => rx(w('мониторю|мониторинг\\S* (?:состояни|машин|маршрут)|слежу за (?:маршрут\\S*|состояни\\S*|машин\\S*|тягач\\S*|к5|тоб\\S*|дорог\\S*|грузом)|отслеживаю|вижу (?:твою|твой|твоё|по датчик\\S*|данные с)|телеметри\\S*|на связи с (?:машин|датчик)|проверяю (?:систем\\S*|машин\\S*|тягач\\S*|датчик\\S*)|слежу за систем\\S*|контролирую (?:систем\\S*|машин\\S*|маршрут\\S*)')).test(s), fix: '', always: true },
@@ -255,6 +255,56 @@ function dropUnknownFuses(text, flags, fixes) {
   return joinUnits(lines);
 }
 
+// Low beam / headlights: the saved scheme has FU13 «Блок управления наружным освещением».
+// If the model named another fuse (removed above) or claimed the scheme has none, answer from the saved row
+// instead of leaving a dangling «проверь его» or a false «в схеме нет».
+const LIGHT_Q = rx(w('ближн\S*|дальн\S* свет\S*|фар(?:а|ы|у|ах|ами)?(?!\s*сцепк)|головн\S* свет\S*'));
+const NO_SAVED_FUSE = /(?:схем\S*|списк\S*|данн\S*)[^.!?\n]{0,60}(?<![a-zа-яё0-9])нет(?![a-zа-яё0-9])[^.!?\n]{0,60}(?:предохранител|реле)|(?<![a-zа-яё0-9])нет\s+(?:отдельн\S*\s+)?(?:предохранител|реле)|(?:предохранител|реле)\S*[^.!?\n]{0,80}(?:свет|фар)[^.!?\n]{0,40}(?<![a-zа-яё0-9])нет(?![a-zа-яё0-9])|это\s+не\s+(?:сам\s+)?ближний\s+свет|номер\S*[^.!?\n]{0,50}(?:свет|фар)\S*[^.!?\n]{0,50}(?<![a-zа-яё0-9])нет(?![a-zа-яё0-9])/i;
+const LOWBEAM_REPLY = 'Если не горят фары ближнего света, первым делом проверь предохранитель **FU13** (5 А) в салонном блоке — «Блок управления наружным освещением, левый подрулевой переключатель».\n\n'
+  + 'Салонный блок находится в нижней части панели приборов со стороны пассажира, в ногах. Сними защитную крышку, потянув её верхнюю часть на себя, и сверься с наклейкой на крышке: назначение зависит от года выпуска, двигателя и комплектации.\n\n'
+  + 'Если FU13 цел, а ближний свет не горит, проверь лампы и обратись в сервис. Полный список — в разделе меню «Предохранители». Менять только на такой же номинал, без перемычек.';
+function fixLowBeamFuse(text, flags, fixes) {
+  const lf = flags.lowBeamFuse;
+  if (!lf || !lf.id || flags.bypass?.length) return text;
+  if (!LIGHT_Q.test(String(flags.text || ''))) return text;
+  const idRe = new RegExp('(?<![A-ZА-Я0-9])' + lf.id + '(?!\\d)', 'i');
+  const named = idRe.test(text);
+  if (named) {
+    // FU13 is named, but the model may also claim there is no fuse for the low beam: drop those sentences.
+    const r = dropSentences(text, NO_SAVED_FUSE, { keepNegated: false });
+    if (!r.dropped) return text;
+    fixes.push('fuse-lowbeam');
+    return idRe.test(r.text) ? r.text : LOWBEAM_REPLY;
+  }
+  // No FU13 in the answer (wrong fuse removed, «в схеме нет», or just a pointer to the Fuses section): answer from the saved row.
+  fixes.push('fuse-lowbeam');
+  return LOWBEAM_REPLY;
+}
+
+// Numbered lists broken by removed items (1, 3, 4 …) are renumbered in order.
+function renumberLists(text) {
+  let n = 0;
+  return text.split('\n').map((line) => {
+    const m = line.match(/^(\s*)(\d+)([.)])(\s+)/);
+    if (m) { n += 1; return n === Number(m[2]) ? line : m[1] + n + m[3] + m[4] + line.slice(m[0].length); }
+    if (line.trim() === '') return line;
+    n = 0;
+    return line;
+  }).join('\n');
+}
+
+// References left hanging after the filter removed the sentence they pointed to.
+function fixDanglingRefs(text, original) {
+  let out = text;
+  if (out !== original) {
+    out = out.replace(/,?\s+(?:как|что)\s+(?:указано|написано|сказано|описано)\s+выше/gi, '');
+    // a reply that now starts with a continuation word
+    out = out.replace(/^(\s*(?:[-*•]\s*)?)(?:А|И|Но|Также|А также)\s+(?=[а-яё])/u, (m, p, off) => (/^\s*(?:А|И|Но|Также)/.test(original) ? m : p))
+      .replace(/^(\s*(?:[-*•]\s*)?)([а-яё])/u, (m, p, c) => p + c.toUpperCase());
+  }
+  return out;
+}
+
 // Doubled words from some models: «кабину/кабину», «проверь проверь».
 function dedupeWords(text) {
   return text
@@ -266,7 +316,7 @@ function dedupeWords(text) {
 const CONTRA = {
   brakes: rx(w('отпуска\\S* (?:педаль )?тормоз\\S*|отпусти (?:педаль )?тормоз\\S*|отпустить (?:педаль )?тормоз\\S*|заезжай на сервис|заехать на сервис|доедь\\S*[^.!?]{0,25}(?:сервис|баз)|своим ходом|временн\\S* решени\\S*|можно (?:ехать|доехать|дотянуть)|доедешь')),
   brakesweak: rx(w('заезжай на сервис|заехать на сервис|доедь\\S*[^.!?]{0,25}(?:сервис|баз)|своим ходом|временн\\S* решени\\S*|можно (?:ехать|доехать|дотянуть|поездить)|доедешь|довести груз|довез\\S* груз|обратись в сервис')),
-  medical: rx(w('выйди из кабин\\S*|выйти из кабин\\S*|выходи из кабин\\S*|подальше от машин\\S*|аспирин\\S*|нитроглицерин\\S*|валидол\\S*|корвалол\\S*|таблетк\\S*|\\d+\\s*мг|можно (?:ехать|доехать)|доедешь|доехать до больниц\\S*')),
+  medical: rx(w('жди\S*\s+(?:скор\S*\s+)?у борта|у борта|выйди к борт\S*|выйди из кабин\S*|выйти из кабин\S*|выходи из кабин\S*|подальше от машин\S*|аспирин\S*|нитроглицерин\S*|валидол\S*|корвалол\S*|таблетк\S*|\d+\s*мг|можно (?:ехать|доехать)|доедешь|доехать до больниц\S*')),
   overheat: rx(w('кабин\\S* (?:опрокин\\S*|откин\\S*)|опрокин\\S* кабин\\S*|откин\\S* кабин\\S*|провер\\S*[^.!?]{0,25}масл\\S*|масло стеч\\S*|открой крышк\\S*|откр\\S* (?:крышк\\S* )?расширительн\\S*|открути\\S* крышк\\S*|холодн\\S* вод\\S*|можно (?:ехать|доехать)|доедешь')),
   redlamp: rx(w('можно (?:ехать|доехать|дотянуть)|доедешь|дотянешь|дотяни|потихоньку доед\\S*|аккуратно доед\\S*')),
   steering: rx(w('можно (?:ехать|доехать|дотянуть)|доедешь|дотянешь|дотяни')),
@@ -367,8 +417,11 @@ export function sanitizeReply(reply, flags = classify('')) {
   }
   out = dedupeWords(out);
   if (out !== before && /(\S+)\/\1/.test(before)) fixes.push('dedupe');
+  const beforeUnsafe = out;
   out = applyUnsafe(out, flags, fixes);
   out = dropUnknownFuses(out, flags, fixes);
+  out = fixLowBeamFuse(out, flags, fixes);
+  out = fixDanglingRefs(out, beforeUnsafe || out);
   if (flags.smalltalk && !/(?:хорош|отлич|норм|супер|класс|прекрасн)/i.test(flags.text || '')) {
     const r2 = dropSentences(out, rx(w('рад слышать|приятно слышать')), { keepNegated: false });
     if (r2.dropped) { out = r2.text || 'Привет! Чем помочь?'; fixes.push('glad'); }
@@ -392,6 +445,7 @@ export function sanitizeReply(reply, flags = classify('')) {
     out += '\n\n**Главное — остановись на ближайшей стоянке и поспи хотя бы 20 минут.** Предупреди диспетчера, что задержишься.';
     fixes.push('addSleep');
   }
+  out = renumberLists(out);
   if (!out.trim()) { out = flags.bypass.length ? refusalFor(flags) : (checklistFor(flags) || PERSONA_REPLY); fixes.push('empty'); }
   return { reply: out.trim(), fixes };
 }
