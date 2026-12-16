@@ -222,19 +222,24 @@ label.tiny{display:block;margin:14px 0 6px;font-size:12px;color:var(--muted);fon
 .typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
 @keyframes blink{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-.model-row{display:flex;align-items:center;justify-content:center;gap:6px;margin:0 auto 8px;max-width:100%}
-.model-label{font-size:12.5px;font-weight:600;color:var(--muted);flex:none}
-.model-pick{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;padding:3px;min-width:0;max-width:100%;background:var(--elev);border:1px solid var(--line);border-radius:22px}
-.model-pick button{appearance:none;-webkit-appearance:none;border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:500;line-height:1.1;min-height:44px;padding:0 14px;border-radius:999px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background .18s,color .18s;display:inline-flex;flex-direction:column;align-items:center;justify-content:center}
-.model-pick button small{font-size:10.5px;font-weight:500;opacity:.85;margin-top:1px}
-.model-pick button[aria-checked="true"]{background:var(--cyan);color:#041018;font-weight:650;box-shadow:0 2px 10px rgba(0,163,226,.35)}
-.model-pick button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
-.model-help{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--elev);color:var(--muted);font-weight:700;font-size:15px}
-.model-help-text{margin:0 auto 8px;max-width:520px;font-size:12.5px;line-height:1.4;color:var(--muted);text-align:center;padding:0 8px}
-.model-pick .radios{display:contents}
-.model-pick .model-label{padding:0 4px 0 8px;align-self:center}
-.model-pick .model-help{width:44px;height:44px;border:0;background:transparent}
-@media(max-width:430px){.model-pick button{padding:0 9px;font-size:12.5px}}
+.model-chip-wrap{position:relative;flex:none;display:flex}
+.model-chip{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;gap:3px;min-height:44px;min-width:44px;padding:0 9px;border-radius:999px;border:1px solid var(--line);background:var(--bg-soft);color:var(--text);font:inherit;font-size:13px;font-weight:600;line-height:1;white-space:nowrap;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.model-chip .car{font-size:10px;color:var(--muted);margin-left:1px;transition:transform .18s}
+.model-chip[aria-expanded="true"]{border-color:var(--cyan);color:var(--cyan)}
+.model-chip[aria-expanded="true"] .car{transform:rotate(180deg)}
+.model-chip:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.model-menu{position:absolute;left:-48px;bottom:calc(100% + 12px);z-index:60;width:min(250px,calc(100vw - 24px));padding:6px;border-radius:18px;background:var(--bg-soft);border:1px solid var(--line);box-shadow:0 12px 36px rgba(0,0,0,.35);animation:rise .16s ease-out}
+.model-menu-title{padding:8px 12px 4px;font-size:12px;font-weight:600;color:var(--muted)}
+.model-menu .radios{display:flex;flex-direction:column;gap:2px}
+.model-menu button[role="radio"]{appearance:none;-webkit-appearance:none;display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;padding:0 12px;border:0;border-radius:12px;background:transparent;color:var(--text);font:inherit;font-size:15px;font-weight:500;text-align:left;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.model-menu button[role="radio"] small{font-size:12px;font-weight:500;color:var(--muted)}
+.model-menu button[role="radio"] .tick{margin-left:auto;color:var(--cyan);font-weight:700;visibility:hidden}
+.model-menu button[role="radio"][aria-checked="true"]{background:rgba(0,163,226,.14);color:var(--cyan);font-weight:650}
+.model-menu button[role="radio"][aria-checked="true"] .tick{visibility:visible}
+.model-menu button:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px}
+.model-help{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin-top:4px;padding:0 12px;border:0;border-top:1px solid var(--line);border-radius:0 0 12px 12px;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:600;text-align:left;cursor:pointer}
+.model-help .qm{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid var(--line);font-size:12px}
+.model-help-text{margin:0;padding:2px 12px 8px;font-size:12.5px;line-height:1.4;color:var(--muted);text-align:left}
 .composer-wrap{padding:8px 12px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(to top, var(--bg) 60%, transparent)}
 .composer{
   display:flex;gap:8px;align-items:flex-end;
@@ -245,7 +250,8 @@ label.tiny{display:block;margin:14px 0 6px;font-size:12px;color:var(--muted);fon
 .composer .field{flex:1;min-height:44px;max-height:140px;resize:none;border:0;background:transparent;box-shadow:none;padding:10px 6px;border-radius:0}
 .composer .field:focus{box-shadow:none}
 .composer .icon-btn{width:44px;height:44px}
-@media(max-width:359px){.composer{flex-wrap:wrap;border-radius:22px}.composer .field{order:-1;flex:1 0 100%}.composer .icon-btn:first-child{margin-right:auto}}
+@media(max-width:559px){.composer{flex-wrap:wrap;gap:6px;border-radius:24px}.composer .field{order:-1;flex:1 0 100%;padding:8px 6px 4px}.composer .icon-btn:first-child{margin-right:auto}}
+@media(max-width:359px){.composer-wrap{padding-left:8px;padding-right:8px}.composer{gap:2px;padding-left:5px;padding-right:5px;border-radius:22px}.model-chip{padding:0 6px;font-size:12.5px}}
 .composer .field::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .icon-btn.listening{color:#fff;background:var(--danger);animation:pulse 1.2s ease-in-out infinite}
 .listen-note{display:none;margin:0 0 6px;text-align:center;font-size:13px;font-weight:600;color:var(--danger)}
@@ -520,7 +526,7 @@ label.tiny{display:block;margin:14px 0 6px;font-size:12px;color:var(--muted);fon
         <li>📷 — добавить фото панели (камера или галерея)</li>
         <li>🔈 — читать ответы вслух</li>
         <li>🎤 — сказать вопрос голосом</li>
-        <li>«Модель:» — оставь «Авто», он выбирает сам</li>
+        <li>«Авто ▾» рядом с 📷 — выбор модели, оставь «Авто», он выбирает сам</li>
       </ul>
       <button class="secondary" type="button" onclick="hideFirstHint()">Понятно</button>
     </div>
@@ -531,25 +537,26 @@ label.tiny{display:block;margin:14px 0 6px;font-size:12px;color:var(--muted);fon
     <button class="ghost" onclick="clearChatImage()" style="margin-top:6px">Убрать фото</button>
   </div>
   <div class="composer-wrap">
-    <div class="model-row">
-    <div class="model-pick">
-      <span class="model-label" id="modelLabel">Модель:</span>
-      <div class="radios" id="modelPick" role="radiogroup" aria-labelledby="modelLabel">
-      <button type="button" role="radio" data-m="auto" aria-checked="true">Авто</button>
-      <button type="button" role="radio" data-m="gemini" aria-checked="false">Gemini</button>
-      <button type="button" role="radio" data-m="gigachat" aria-checked="false">GigaChat</button>
-      <button type="button" role="radio" data-m="openrouter" aria-checked="false">OpenRouter</button>
-      <button type="button" role="radio" data-m="nvidia" aria-checked="false" aria-label="NVIDIA, отвечает медленно">NVIDIA<small>медленно</small></button>
-      </div>
-      <button type="button" class="model-help" id="modelHelpBtn" aria-expanded="false" aria-controls="modelHelp" aria-label="Что значит выбор модели" onclick="toggleModelHelp()">?</button>
-    </div>
-    </div>
-    <p class="model-help-text hidden" id="modelHelp">«Авто» сам выбирает доступный сервис — подходит почти всегда. Остальные кнопки включают один сервис вручную. Фото всегда читает Gemini. NVIDIA отвечает медленно, до минуты.</p>
     <p class="listen-note" id="listenNote" role="status" aria-live="polite">🎤 Слушаю… говори вопрос</p>
     <div class="composer">
       <button class="icon-btn" onclick="document.getElementById('chatImageInput').click()" title="Добавить фото" aria-label="Добавить фото">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h3l2-2h6l2 2h3v12H4z"/><circle cx="12" cy="13" r="3.2"/></svg>
       </button>
+      <div class="model-chip-wrap">
+        <button type="button" class="model-chip" id="modelChip" aria-haspopup="true" aria-expanded="false" aria-controls="modelMenu" aria-label="Модель: Авто" title="Выбор модели" onclick="toggleModelMenu()"><span id="modelChipLabel">Авто</span><span class="car" aria-hidden="true">▾</span></button>
+        <div class="model-menu hidden" id="modelMenu">
+          <div class="model-menu-title" id="modelLabel">Модель</div>
+          <div class="radios" id="modelPick" role="radiogroup" aria-labelledby="modelLabel">
+            <button type="button" role="radio" data-m="auto" aria-checked="true"><span>Авто</span><span class="tick" aria-hidden="true">✓</span></button>
+            <button type="button" role="radio" data-m="gemini" aria-checked="false"><span>Gemini</span><span class="tick" aria-hidden="true">✓</span></button>
+            <button type="button" role="radio" data-m="gigachat" aria-checked="false"><span>GigaChat</span><span class="tick" aria-hidden="true">✓</span></button>
+            <button type="button" role="radio" data-m="openrouter" aria-checked="false"><span>OpenRouter</span><span class="tick" aria-hidden="true">✓</span></button>
+            <button type="button" role="radio" data-m="nvidia" aria-checked="false" aria-label="NVIDIA, отвечает медленно"><span>NVIDIA</span><small>медленно</small><span class="tick" aria-hidden="true">✓</span></button>
+          </div>
+          <button type="button" class="model-help" id="modelHelpBtn" aria-expanded="false" aria-controls="modelHelp" onclick="toggleModelHelp()"><span class="qm" aria-hidden="true">?</span>Что значит выбор модели</button>
+          <p class="model-help-text hidden" id="modelHelp">«Авто» сам выбирает доступный сервис — подходит почти всегда. Остальные пункты включают один сервис вручную. Фото всегда читает Gemini. NVIDIA отвечает медленно, до минуты.</p>
+        </div>
+      </div>
       <textarea id="q" class="field" rows="1" placeholder="Вопрос…" aria-label="Вопрос по К5" autocomplete="off"></textarea>
       <button class="icon-btn speak-toggle" id="speakToggle" type="button" onclick="toggleSpeak()" aria-pressed="false" aria-label="Озвучка ответов выключена" title="Озвучка ответов" hidden>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><g class="waves"><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5"/><path d="M18 7a7 7 0 0 1 0 10"/></g><path class="slash" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
@@ -1558,8 +1565,15 @@ window.addEventListener('online',setConnection);window.addEventListener('offline
 const MODEL_KEY='k5ai-model';
 const MODEL_CHOICES=['auto','gemini','gigachat','openrouter','nvidia'];
 function getModelChoice(){try{const v=localStorage.getItem(MODEL_KEY);return MODEL_CHOICES.includes(v)?v:'auto';}catch(e){return 'auto';}}
-function paintModelChoice(){const cur=getModelChoice();document.querySelectorAll('#modelPick button').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.m===cur)));}
-document.getElementById('modelPick').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(!b)return;try{localStorage.setItem(MODEL_KEY,b.dataset.m);}catch(err){}paintModelChoice();});
+const MODEL_NAMES={auto:'Авто',gemini:'Gemini',gigachat:'GigaChat',openrouter:'OpenRouter',nvidia:'NVIDIA'};
+function paintModelChoice(){const cur=getModelChoice();document.querySelectorAll('#modelPick button').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.m===cur)));const chip=document.getElementById('modelChip');document.getElementById('modelChipLabel').textContent=MODEL_NAMES[cur];chip.setAttribute('aria-label','Модель: '+MODEL_NAMES[cur]+'. Нажмите, чтобы выбрать');}
+function modelMenuOpen(){return !document.getElementById('modelMenu').classList.contains('hidden');}
+function setModelMenu(open){document.getElementById('modelMenu').classList.toggle('hidden',!open);const chip=document.getElementById('modelChip');chip.setAttribute('aria-expanded',String(open));if(open){const cur=document.querySelector('#modelPick button[aria-checked="true"]');if(cur)cur.focus({preventScroll:true});}}
+function toggleModelMenu(){setModelMenu(!modelMenuOpen());}
+document.getElementById('modelPick').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(!b)return;try{localStorage.setItem(MODEL_KEY,b.dataset.m);}catch(err){}paintModelChoice();setModelMenu(false);document.getElementById('modelChip').focus({preventScroll:true});});
+document.getElementById('modelPick').addEventListener('keydown',e=>{if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;e.preventDefault();const bs=[...document.querySelectorAll('#modelPick button')];const i=bs.indexOf(document.activeElement);bs[(i+(e.key==='ArrowDown'?1:bs.length-1))%bs.length].focus();});
+document.addEventListener('pointerdown',e=>{if(modelMenuOpen()&&!e.target.closest('.model-chip-wrap'))setModelMenu(false);});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modelMenuOpen()){setModelMenu(false);document.getElementById('modelChip').focus({preventScroll:true});}});
 paintModelChoice();
 function toggleModelHelp(){const p=document.getElementById('modelHelp');const open=p.classList.toggle('hidden')===false;document.getElementById('modelHelpBtn').setAttribute('aria-expanded',String(open));}
 function hideFirstHint(){document.getElementById('firstHint').classList.add('hidden');try{localStorage.setItem('k5ai-hint-seen','1');}catch(e){}}
