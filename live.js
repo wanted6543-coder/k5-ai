@@ -23,7 +23,7 @@ function decodeEntities(s) {
 }
 
 function clean(s) {
-  return decodeEntities(String(s || '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+  return decodeEntities(decodeEntities(String(s || '')).replace(/<[^>]+>/g, ' ')).replace(/<[^>]+>/g, ' ').replace(/https?:\/\/\S+/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 async function getText(url, ms = FETCH_MS) {
@@ -102,6 +102,8 @@ export function liveNeed(text = '') {
   const t = norm(text);
   if (!t || t.length > 500) return null;
   if (CURRENCY_RE.test(t)) return 'currency';
+  const topic = topicNews(t);
+  if (topic) return topic;
   if (NEWS_RE.test(t)) return 'news';
   if (LIVE_RE.test(t)) return 'web';
   return null;
@@ -122,6 +124,102 @@ export function followUpNeed(text = '', history = []) {
   if (need === 'currency' && /(?:евро|доллар|юан|рубл|фунт|лир|тенге)/.test(norm(t))) return 'currency';
   if (/^(?:а|и|ну а)\s/i.test(t)) return need;
   return null;
+}
+
+
+// --- topic news: KAMAZ and truck repair ---------------------------------------
+// «свежие новости по КамАЗу», «что нового по ремонту КамАЗ К5», «новости по ремонту»,
+// отзывные кампании / сервисные бюллетени, if phrased as news.
+const NEWSY_RE = /(?:новост|что\s+(?:нового|слышно|там|изменилось)|нового\s+(?:по|в|у|о|про)|свеж|последн|актуальн|изменени)/;
+const KAMAZ_RE = /(?:кам[аa]з|kamaz|к5|k5)/;
+const REPAIR_RE = /(?:ремонт|сервис|техобслуж|техническ\w*\s+обслуживан|обслуживан|отзывн|отзыв\w*\s+(?:кампан|авто)|бюллетен|\bто\b|запчаст)/;
+const HOWTO_RE = /(?:^|\s)как\s+(?:поменять|заменить|отремонтировать|снять|поставить|проверить|сделать|починить|отрегулировать|прокачать|поменять)/;
+
+export function topicNews(text = '') {
+  const t = norm(text);
+  if (!t || HOWTO_RE.test(t) || !NEWSY_RE.test(t)) return null;
+  const kamaz = KAMAZ_RE.test(t);
+  const repair = REPAIR_RE.test(t);
+  if (kamaz && repair) return 'kamaz-repair-news';
+  if (repair) return 'repair-news';
+  if (kamaz) return 'kamaz-news';
+  return null;
+}
+
+const FOREIGN_RE = /(?:украин|укрпочт|гривн|гривен|хмельницк|киев|informator.ua|казахстан|акмолин|степногорск|nur\.kz|узбекистан|беларус|белорус|вьетнам|донг|кыргыз|abw.by|belta|таджик|армени|грузи[яи]|молдов|польш|литв|латви|эстони|сша|европ|кита[йея]\w*\s+рынок|мали|иран|турци)/;
+const ACCIDENT_RE = /(?:сбил|столкн|дтп|насмерть|больниц|пострадал|погиб|загорел|пожар|врезал|задавил|влетел|ожог|опрокинул|авари|изъял|задерж|суд|пьян|угон|труп|убил|убий|криминал|группировк|мошенн|похит)/;
+const SPORT_RE = /(?:футбол|матч|тренер|лига пари|экипаж|гонк|камаз-мастер|кубок|дисквалифи|спорт|баха|ралли)/;
+const KAMAZ_WORD_RE = /(?:кам[аa]з|kamaz|к5|k5|челнинск\w*\s+автогигант|автогигант)/;
+const REPAIR_WORD_RE = /(?:ремонт|сервис|сто\b|запчаст|техобслуж|обслуживан|поломк|ломает|дилер|автосервис|диагност|гарант|отзывн|бюллетен)/;
+const TRUCK_WORD_RE = /(?:грузов|камаз|kamaz|фур|комтранс|тягач|коммерческ\w*\s+авто|большегруз|дальнобо)/;
+const BUILDING_RE = /(?:вагон|поезд|железнодорож|квартир|школ|фасад|дорог|дом[аеу]?\b|осаго|больниц|поликлиник|здани|подъезд|крыш|детск\w*\s+сад|мост|колледж|библиотек|театр|музе|храм|жкх|капремонт|капитальн)/;
+const GAME_RE = /(?:ets2|euro truck|simulator|симулятор|steam|playstation|xbox|видеоигр|компьютерн\w*\s+игр|для игры)/;
+function headlineOf(t) { return String(t || '').replace(/\s+[-–—]\s+[^-–—]+$/, ''); }
+const TOPIC_STOP = new Set(['камаз','камаза','камазе','камазу','камазы','начал','начала','начали','запустил','запустили','россии','российских','грузовиков','грузовики']);
+function topicTokens(t) { return new Set(norm(headlineOf(t)).replace(/[^а-яa-z0-9]+/g, ' ').split(' ').filter((w) => w.length >= 4 && !TOPIC_STOP.has(w)).map((w) => w.slice(0, 5))); }
+function similarStory(a, b) { const A = topicTokens(a), B = topicTokens(b); let n = 0; for (const w of A) if (B.has(w)) n++; return n >= 2; }
+const DIGEST_RE = /(?:пока вы работали|главные новости в россии|все новости на сегодня|новости и информация о компании|дайджест|итоги дня)/;
+
+async function googleNews(q, period) {
+  const url = 'https://news.google.com/rss/search?q=' + encodeURIComponent(q + ' ' + period) + '&hl=ru&gl=RU&ceid=RU:ru';
+  return cached('gn:' + period + ':' + q, 10 * 60_000, async () => rssItems(await getText(url)));
+}
+async function bingNews(q) {
+  const url = 'https://www.bing.com/news/search?format=rss&setlang=ru&q=' + encodeURIComponent(q);
+  return cached('bnews:' + q, 10 * 60_000, async () => rssItems(await getText(url)));
+}
+
+function dedupe(items) {
+  const seen = new Set();
+  const out = [];
+  for (const x of items) {
+    const key = norm(x.title).replace(/\s+-\s+[^-]+$/, '').replace(/[^а-яa-z0-9]+/g, ' ').trim().slice(0, 70);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(x);
+  }
+  return out;
+}
+
+async function topicNewsBlock(need) {
+  const repair = need !== 'kamaz-news';
+  const kamaz = need !== 'repair-news';
+  const jobs = [];
+  if (need === 'kamaz-news') {
+    jobs.push(googleNews('КАМАЗ', 'when:30d'), googleNews('КамАЗ К5', 'when:30d'), googleNews('КамАЗ новости', 'when:14d'), bingNews('КАМАЗ'));
+  } else if (need === 'kamaz-repair-news') {
+    jobs.push(googleNews('ремонт грузовиков', 'when:60d'), googleNews('сервис грузовиков СТО', 'when:90d'), googleNews('КамАЗ сервис ремонт запчасти', 'when:90d'), googleNews('запчасти для грузовиков', 'when:60d'), bingNews('ремонт грузовиков'), bingNews('КамАЗ ремонт сервис'));
+  } else {
+    jobs.push(googleNews('ремонт грузовиков', 'when:60d'), googleNews('сервис грузовиков СТО', 'when:90d'), googleNews('запчасти для грузовиков', 'when:60d'), bingNews('ремонт грузовиков'));
+  }
+  const lists = await Promise.all(jobs.map((j) => j.catch((e) => { console.error('Topic news failed:', e?.message || e); return []; })));
+  let items = dedupe(lists.flat().filter((x) => x.title));
+  items = items.filter((x) => {
+    const h = norm(x.title + ' ' + (x.description || ''));
+    const title = norm(headlineOf(x.title));
+    if (GAME_RE.test(h)) return false;
+    if (tooOld(x.pubDate, 120)) return false;
+    if (FOREIGN_RE.test(h) || ACCIDENT_RE.test(title) || SPORT_RE.test(title) || DIGEST_RE.test(title)) return false;
+    if (need === 'kamaz-news') return KAMAZ_WORD_RE.test(title);
+    if ((BUILDING_RE.test(title) && !TRUCK_WORD_RE.test(title)) || /(?:мост|дорог|трасс)\S*.{0,60}ремонт|ремонт\S*\s+(?:дорог|мост)/.test(title)) return false;
+    if (!REPAIR_WORD_RE.test(h) || !TRUCK_WORD_RE.test(h)) return false;
+    return true;
+  });
+  // Repair news about KAMAZ first when the driver asked about KAMAZ.
+  const score = (x) => (kamaz && repair && KAMAZ_WORD_RE.test(norm(x.title)) ? 1 : 0);
+  items.sort((a, b) => score(b) - score(a) || (new Date(b.pubDate).getTime() || 0) - (new Date(a.pubDate).getTime() || 0));
+  const uniq = [];
+  for (const x of items) { if (!uniq.some((u) => similarStory(u.title, x.title))) uniq.push(x); }
+  items = uniq.slice(0, 9);
+  if (!items.length) return null;
+  const label = need === 'kamaz-news' ? 'новости о КАМАЗе' : (need === 'kamaz-repair-news' ? 'новости о ремонте и сервисе грузовиков, в том числе КАМАЗ' : 'новости о ремонте и сервисе грузовиков');
+  return {
+    text: 'Свежие ' + label + ' (российские новости, происшествия, спорт и новости других стран убраны):\n'
+      + items.map((x) => '- [' + (ruDate(x.pubDate) || 'дата не указана') + '] ' + x.title + (x.description && !norm(x.description).startsWith(norm(headlineOf(x.title)).slice(0, 40)) && !/^Маркет - /.test(x.description) ? ': ' + x.description.slice(0, 220) : '')).join('\n')
+      + '\n\nКак отвечать на этот вопрос (служебная пометка): перечисли 3–6 самых подходящих новостей из списка, каждую с датой, коротко и конкретно, без названий сайтов. Не пиши общими словами вроде «выходят корпоративные дайджесты». Ничего не добавляй от себя.'
+      + (repair ? ' Если водитель спрашивает про ремонт КАМАЗ К5, а отдельных новостей именно об этом в списке нет, скажи это одной фразой и приведи новости про ремонт и сервис грузовиков.' : ''),
+    sources: items.slice(0, 5).map((x) => ({ title: x.title.slice(0, 120), uri: x.link })).filter((s) => /^https?:/.test(s.uri)),
+  };
 }
 
 // --- sources ----------------------------------------------------------------
@@ -277,6 +375,12 @@ export async function liveContext(question, need) {
     if (need === 'currency') {
       const cbr = await currencyBlock(question).catch((e) => { console.error('Live currency failed:', e?.message || e); return null; });
       if (cbr) { jobs.push(Promise.resolve(cbr)); haveCbr = true; }
+    }
+    if (need === 'kamaz-news' || need === 'repair-news' || need === 'kamaz-repair-news') {
+      const tb = await topicNewsBlock(need).catch((e) => { console.error('Topic news failed:', e?.message || e); return null; });
+      if (!tb) return null;
+      console.log('Live data:', need, (Date.now() - started) + 'ms');
+      return { kind: need, sources: tb.sources, text: '\n\nСвежие данные из интернета (служебный блок, получены сервером только что; ссылки и названия сайтов в ответе не пиши):\n' + tb.text };
     }
     const recent = need === 'news' || /(?:сегодня|сейчас|последн|свеж|вчера|на этой неделе)/.test(norm(question));
     if (!haveCbr) {
