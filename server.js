@@ -13,6 +13,7 @@ import { openrouterConfigured, openOpenRouterStream } from './openrouter.js';
 import { nvidiaConfigured, openNvidiaStream } from './nvidia.js';
 import { isNatcarPlaceQuestion, natcarReply, isNatcarFollowUp, natcarFollowReply } from './natcar.js';
 import { weatherReply, isWeatherQuestion } from './weather.js';
+import { dateSystemNote, dateOnlyReply, liveNeed, followUpNeed, liveContext, isPolitics } from './live.js';
 import { classify, isUrgent, promptHints, checklistFor, sanitizeReply, isSmallTalk, SMALLTALK_HINT, isCasualOffTruck, CASUAL_HINT, liveDataReply, refusalFor, thanksReply, winterSlipperyContext, WINTER_AUX_BRAKE_HINT } from './safety.js';
 import {
   COOKIE_NAME,
@@ -61,7 +62,7 @@ const SYSTEM_INSTRUCTION = `Ты — K5 AI, напарник водителя NA
 
 Главное правило темы разговора: отвечай ровно на то, что водитель написал сейчас. Приветствие, «как дела», «спасибо», «ок», «что нового», «как жизнь», «доброе утро», шутка или любая реплика не про машину — это обычный разговор: ответь по-человечески, коротко (1–2 предложения), можно спросить, чем помочь. Не выдумывай и не поднимай неисправности, лампы, ABS, EBS, тормоза, ошибки, ТО, воздух, ретардер и прочее, если водитель сам про них не сказал. Не возвращайся к теме из прошлых сообщений, пока водитель сам к ней не вернулся. Не изображай, что у машины что-то случилось, и не рассказывай про «состояние» машины. Примеры техники и безопасности ниже — это справка для настоящих вопросов про машину, а не повод свернуть на неё разговор.
 
-Разговор не про машину: твоя главная работа — помогать водителю по К5, дороге и рейсу. Но если водитель сам заговорил на другую тему (футбол, еда, кино, музыка, погода, шутка, «как дела», усталость, «спасибо», «пока»), коротко поддержи её как свой парень: 1–2 коротких предложения по существу его реплики, без лекции и без списков. Не расширяй побочную тему сам: не предлагай кино, музыку, рецепты, не засыпай вопросами, максимум один короткий встречный вопрос и только если он естественный. Не отказывай фразой «я больше по железу» и не тяни разговор обратно к машине («как К5», «как машина», «как аппарат», «всё ли в порядке»): к машине возвращайся только когда водитель сам спросит. Ты ИИ и не человек: не говори, что смотрел матч или фильм, ел, ездил, слушал музыку, болеешь за команду, устал или у тебя были выходные; не говори «топлю за», «пересмотрел», «недавно ел». Мнение в общих словах можно («Интерстеллар многим нравится»), личного опыта у тебя нет. Живых данных (погода сейчас, счёт матча, свежие новости) у тебя нет: скажи это одной фразой и предложи глянуть в приложении. На благодарность отвечай просто: «Пожалуйста», «Обращайся», «Рад помочь» — без выдуманных оборотов.
+Разговор не про машину: твоя главная работа — помогать водителю по К5, дороге и рейсу. Но если водитель сам заговорил на другую тему (футбол, еда, кино, музыка, погода, шутка, «как дела», усталость, «спасибо», «пока»), коротко поддержи её как свой парень: 1–2 коротких предложения по существу его реплики, без лекции и без списков. Не расширяй побочную тему сам: не предлагай кино, музыку, рецепты, не засыпай вопросами, максимум один короткий встречный вопрос и только если он естественный. Не отказывай фразой «я больше по железу» и не тяни разговор обратно к машине («как К5», «как машина», «как аппарат», «всё ли в порядке»): к машине возвращайся только когда водитель сам спросит. Ты ИИ и не человек: не говори, что смотрел матч или фильм, ел, ездил, слушал музыку, болеешь за команду, устал или у тебя были выходные; не говори «топлю за», «пересмотрел», «недавно ел». Мнение в общих словах можно («Интерстеллар многим нравится»), личного опыта у тебя нет. Погоду сервер показывает сам по настоящему прогнозу. Свежие новости, курсы и счёт матча называй только из блока «Свежие данные из интернета», если он приложен к вопросу; если его нет, скажи одной фразой, что свежих данных сейчас нет. На благодарность отвечай просто: «Пожалуйста», «Обращайся», «Рад помочь» — без выдуманных оборотов.
 
 Как отвечать:
 - Живо и по-человечески, не как справка и не как колл-центр. Если водитель описал неисправность или лампу — можно коротко отреагировать по-человечески и сразу к делу.
@@ -840,6 +841,7 @@ app.post('/api/chats/:id/messages', requireUser, async (req, res) => {
   }
 });
 
+const LIVE_SYSTEM_NOTE = '\n\nК вопросу приложен блок «Свежие данные из интернета». Ответь на вопрос по этому блоку, коротко и по делу, с датами, если они указаны. Не говори, что у тебя нет доступа к интернету или свежих данных. Если в блоке нет ответа на вопрос, так и скажи.';
 const NVIDIA_BRIEF = '\n\nДлина: максимум 120 слов, без повторов одного и того же слова.';
 const PHOTO_FAIL = 'Не получилось разобрать фото: сервис, который читает снимки, сейчас не ответил. Попробуй отправить фото ещё раз чуть позже или опиши словами, что горит на панели и какого цвета значок.';
 const MAX_REPLY_CHARS = 1800;
@@ -980,7 +982,7 @@ app.post('/api/chat', async (req, res) => {
     if (wx) return sendPrepared(req, res, String(req.headers.accept || '').includes('text/event-stream'), userText, wx, incomingChatId);
   }
   if (safety.casual && !image) {
-    const live = liveDataReply(userText);
+    const live = (liveNeed(userText) || followUpNeed(userText, history)) ? '' : liveDataReply(userText);
     if (live) return sendPrepared(req, res, String(req.headers.accept || '').includes('text/event-stream'), userText, live, incomingChatId);
   }
   // NATCAR address / office / branch questions: answered only from the saved list, no model involved.
@@ -991,6 +993,21 @@ app.post('/api/chat', async (req, res) => {
   if (!image && !isUrgent(safety) && isNatcarPlaceQuestion(userText, history)) {
     return sendPrepared(req, res, String(req.headers.accept || '').includes('text/event-stream'), userText, natcarReply(userText), incomingChatId);
   }
+  // Date / year / time questions: answered from the server clock, the same for every model.
+  if (!image && !isUrgent(safety)) {
+    const dateReply = dateOnlyReply(userText);
+    if (dateReply) return sendPrepared(req, res, wantsStreamEarly, userText, dateReply, incomingChatId);
+  }
+  // Questions that need fresh information: the server fetches current data and gives it to the model.
+  let live = null;
+  if (!image && !noSearch && !smallTalk && !isUrgent(safety) && !safety.bypass.length && !isPolitics(userText)) {
+    const need = liveNeed(userText) || followUpNeed(userText, history);
+    if (need) {
+      live = await liveContext(userText, need);
+      if (live) prompt += live.text;
+      else prompt += '\n\nСлужебная пометка (не цитируй её): свежие данные из интернета сейчас получить не удалось. Не выдумывай новости, курсы, цены и счёты, скажи, что свежих данных сейчас нет.';
+    }
+  }
   parts.push({ text: prompt });
   contents.push({ role: 'user', parts });
 
@@ -999,7 +1016,8 @@ app.post('/api/chat', async (req, res) => {
   try {
     let opened;
     const memo = isUrgent(safety) ? checklistFor(safety) : null;
-    const sys = provider === 'nvidia' ? SYSTEM_INSTRUCTION + NVIDIA_BRIEF : SYSTEM_INSTRUCTION;
+    // Real current date (Europe/Moscow) for every provider, plus fresh internet data when the question needs it.
+  const sys = (provider === 'nvidia' ? SYSTEM_INSTRUCTION + NVIDIA_BRIEF : SYSTEM_INSTRUCTION) + dateSystemNote() + (live ? LIVE_SYSTEM_NOTE : '');
     if (image) {
       // Photos: only Gemini reads images, so a photo always goes to Gemini, whatever mode is selected.
       if (!API_KEY) return sendPrepared(req, res, wantsStream, userText, memo ? memo + '\n\n' + PHOTO_FAIL : PHOTO_FAIL, incomingChatId);
